@@ -66,3 +66,26 @@ tenant demo duplikat + policy permisif).
 Hubungkan domain sendiri di dashboard hosting (Netlify/Vercel → Domain
 settings), arahkan DNS sesuai petunjuk hosting, lalu **cetak ulang QR**
 dari domain tersebut.
+
+
+## GitHub Pages — yudi8377.github.io/WARASAJI
+
+GitHub Pages proyek menyajikan situs dari subpath `/WARASAJI/`, jadi build
+**wajib** memakai base tersebut: `npm run build:pages`. Build biasa (base
+`/`) menghasilkan URL asset `/assets/...` di root domain → 404 → halaman kosong.
+
+**Cara A — GitHub Actions (disarankan):**
+1. Timpa isi repo branch `main` dengan `WARASAJI.zip` terbaru (kode sumber, bukan `dist`).
+2. Repo → Settings → Secrets and variables → Actions → tambah secret
+   `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` (Supabase → Settings → API).
+3. Repo → Settings → Pages → Source: **GitHub Actions**.
+4. Push ke `main` → workflow `.github/workflows/pages.yml` berjalan →
+   situs tayang di https://yudi8377.github.io/WARASAJI/
+
+**Cara B — branch gh-pages:**
+1. Buat branch `gh-pages`, unggah seluruh isi `WARASAJI-GitHub-Pages.zip` ke root branch itu.
+2. Settings → Pages → Deploy from a branch → `gh-pages` / `(root)`.
+
+Di Supabase (Authentication → URL Configuration → Redirect URLs) tambahkan
+`https://yudi8377.github.io/WARASAJI/**` agar konfirmasi email kembali ke sini.
+QR meja/buku yang dicetak dari domain ini otomatis berisi subpath yang benar.

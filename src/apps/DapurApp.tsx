@@ -73,8 +73,8 @@ export default function DapurApp() {
             {d.warungName} • {supabase ? '🟢 Live' : '🟠 Demo Lokal'}
           </p>
           <nav className="dpr-links">
-            <a href="/">← Semua Aplikasi</a>
-            <a href="/kasir">🧾 Kasir</a>
+            <a href={import.meta.env.BASE_URL}>← Semua Aplikasi</a>
+            <a href={`${import.meta.env.BASE_URL}kasir`}>🧾 Kasir</a>
             <button
               className="btn-secondary"
               onClick={() => void document.documentElement.requestFullscreen?.().catch(() => undefined)}

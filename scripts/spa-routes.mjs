@@ -15,9 +15,14 @@ if (!existsSync(index)) {
   process.exit(1);
 }
 
-const routes = ['menu', 'kasir', 'dapur', 'admin', 'app'];
+const routes = ['menu', 'kasir', 'dapur', 'bos', 'admin', 'app'];
 for (const route of routes) {
   mkdirSync(join(dist, route), { recursive: true });
   copyFileSync(index, join(dist, route, 'index.html'));
   console.log(`route /${route} -> ${route}/index.html`);
 }
+
+// Fallback SPA untuk GitHub Pages: salin index ke 404.html agar
+// refresh di deep-link tetap memuat aplikasi.
+copyFileSync(index, join(dist, '404.html'));
+console.log('fallback 404.html untuk GitHub Pages');

@@ -1,6 +1,6 @@
 # Blueprint Aplikasi Warung — Konsep, Nama & Rancangan Sistem
 
-> **Versi:** 2.1 — Perbaikan 404 deep-link di Vercel (salinan index.html per rute) • clearance merek pending
+> **Versi:** 2.3 — Laporan Bos terpisah, CRUD menu lengkap, kedaluwarsa otomatis • clearance merek pending
 > **Tanggal:** 31 Desember 2026  
 > **Status:** Menunggu repo & proyek Supabase dari pemilik warung untuk tahap pengembangan
 
@@ -465,3 +465,23 @@ Presentasi visual konsep ini: `WARASAJI-Konsep-Presentasi.html`.
 - **Penyebab:** zip live awal tidak menyertakan `vercel.json`, dan Vercel tanpa rewrite tidak punya fallback SPA — deep-link tidak menemukan berkas.
 - **Perbaikan permanen:** `scripts/spa-routes.mjs` berjalan otomatis setelah `vite build` (`npm run build`) dan menyalin `dist/index.html` ke `dist/{menu,kasir,dapur,admin,app}/index.html`. Setiap rute kini berkas nyata sehingga bekerja di hosting statis mana pun tanpa konfigurasi server. `vercel.json` juga kini ikut di root `WARASAJI-live.zip` sebagai lapisan tambahan. Terverifikasi dengan server statis polos (tanpa rewrite): semua rute 200.
 - **Tindak lanjut deploy:** unggah ulang `WARASAJI-live.zip` terbaru ke Vercel (atau timpa isi repo GitHub dengan `WARASAJI.zip` terbaru agar Vercel rebuild otomatis).
+
+
+---
+
+## Adendum 12 — Perbaikan GitHub Pages Subpath (31 Desember 2026)
+
+- **Gejala:** `yudi8377.github.io/WARASAJI/` terbuka tetapi halaman kosong; asset JS di root domain (`/assets/index-*.js`) berstatus 404.
+- **Penyebab:** GitHub Pages proyek menyajikan situs dari subpath `/WARASAJI/`, sedangkan build memakai base `/` (URL asset absolut root).
+- **Perbaikan:** semua referensi internal kini sadar-base (`import.meta.env.BASE_URL` untuk logo/hub/tautan/QR, `%BASE_URL%` di index.html, manifest relatif, router memotong prefix base) dan script baru **`npm run build:pages`** (`vite build --base=/WARASAJI/` + salinan rute + `404.html` fallback SPA). Terverifikasi pada server statis subpath lokal: semua rute & asset 200.
+- **Deploy:** workflow `.github/workflows/pages.yml` (GitHub Actions, secret `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY`) atau paket `WARASAJI-GitHub-Pages.zip` untuk branch `gh-pages`. Build root (Vercel/preview) tidak berubah perilakunya karena BASE_URL default `/`.
+
+
+---
+
+## Adendum 13 — Laporan Bos, Pengaturan Warung & Kedaluwarsa Otomatis (31 Desember 2026)
+
+- **Halaman baru `/bos` (Laporan Bos):** omzet hari ini, transaksi hari ini, omzet 7 hari, rata-rata per transaksi, menu terlaris, grafik batang omzet 7 hari (hari ini disorot), Top 5 menu, 10 transaksi terakhir, dan tombol Salin Laporan Bos. Kartu ditambahkan di Hub.
+- **Kelola Menu lengkap** (`/menu` → Kelola Menu): **Pengaturan Warung** (nama + alamat; tampil di header menu, sampul buku, dan laporan), **Ubah menu** (nama/harga/deskripsi/kategori/emoji), dan **Tambah Kategori** (stasiun dapur/bar). Hook baru: `updateWarung`, `updateMenu`, `addCategory` (Live + Demo Lokal; alamat demo tersimpan lokal).
+- **Migrasi (6) `0006_kedaluwarsa_otomatis.sql` diterapkan:** RPC `expire_subscriptions` (khusus super-admin) menandai langganan lewat masa menjadi `jatuh_tempo` di database; Dashboard Admin memanggilnya otomatis saat dibuka dan memberi tahu jumlahnya.
+- Semua varian build (root & GitHub Pages) menyertakan rute `/bos`; tidak ada regresi — ketujuh rute terverifikasi 200.

@@ -74,6 +74,19 @@ export default function AdminApp() {
     return () => { alive = false; };
   }, [d.peran]);
 
+  // Kedaluwarsa otomatis: tandai langganan lewat masa di database.
+  useEffect(() => {
+    if (!supabase || d.peran !== 'platform_admin') return;
+    let alive = true;
+    void (async () => {
+      const { data, error } = await supabase.rpc('expire_subscriptions');
+      if (alive && !error && typeof data === 'number' && data > 0) {
+        d.flash(`⏰ ${data} langganan ditandai jatuh tempo.`);
+      }
+    })();
+    return () => { alive = false; };
+  }, [d.peran]);
+
   function effStatus(s?: Subscription): string {
     if (!s) return 'tanpa langganan';
     const end = endOf(s);
@@ -122,7 +135,7 @@ export default function AdminApp() {
             <strong>{d.peran ?? 'anggota warung'}</strong>.
           </p>
           <button className="btn-secondary" onClick={() => void supabase?.auth.signOut()}>Keluar</button>{' '}
-          <a className="btn-primary" href="/">Ke Semua Aplikasi</a>
+          <a className="btn-primary" href={import.meta.env.BASE_URL}>Ke Semua Aplikasi</a>
           <p className="auth-note">
             Jadikan akun platform-admin lewat SQL Editor (lihat supabase/README.md), lalu masuk kembali.
           </p>
@@ -230,15 +243,15 @@ export default function AdminApp() {
   return (
     <div className="app">
       <header className="kas-head">
-        <img src="/brand/warasaji-emblem-transparent.png" alt="Logo WARASAJI" />
+        <img src={`${import.meta.env.BASE_URL}brand/warasaji-emblem-transparent.png`} alt="Logo WARASAJI" />
         <div>
           <h1>🗺️ Dashboard Admin</h1>
           <p>Platform WARASAJI — kelola tenant & langganan</p>
         </div>
         <span className={`mode-badge ${supabase ? 'live' : ''}`}>{supabase ? '🟢 Live' : '🟠 Demo Lokal'}</span>
         <nav className="kas-links">
-          <a className="btn-secondary" href="/">← Semua Aplikasi</a>
-          <a className="btn-secondary" href="/app">📱 Aplikasi Lengkap</a>
+          <a className="btn-secondary" href={import.meta.env.BASE_URL}>← Semua Aplikasi</a>
+          <a className="btn-secondary" href={`${import.meta.env.BASE_URL}app`}>📱 Aplikasi Lengkap</a>
           {d.sessionUser && (
             <button className="btn-secondary" onClick={() => void supabase?.auth.signOut()}>Keluar</button>
           )}
@@ -368,7 +381,7 @@ export default function AdminApp() {
           </button>
         </form>
         <p className="mnu-admin-note">
-          Akun login pemilik dibuat lewat “Daftar Warung Baru” di <a href="/app">Aplikasi Lengkap</a>, lalu tautkan
+          Akun login pemilik dibuat lewat “Daftar Warung Baru” di <a href={`${import.meta.env.BASE_URL}app`}>Aplikasi Lengkap</a>, lalu tautkan
           <code> auth_id</code>-nya ke profil warung ini (lihat <code>supabase/README.md</code>).
         </p>
       </section>

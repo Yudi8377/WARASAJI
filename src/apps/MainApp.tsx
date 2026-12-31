@@ -688,7 +688,7 @@ export default function App() {
     return (
       <div className="app auth-wrap">
         <div className="auth-card">
-          <img className="auth-emblem" src="/brand/warasaji-emblem-transparent.png" alt="Logo WARASAJI" />
+          <img className="auth-emblem" src={`${import.meta.env.BASE_URL}brand/warasaji-emblem-transparent.png`} alt="Logo WARASAJI" />
           <h1>WARASAJI</h1>
           <p className="auth-tag">Klik di Kasir • Bunyi di Dapur • Omzet Terpantau</p>
           <div className="auth-switch">
@@ -736,7 +736,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <img className="brand-emblem" src="/brand/warasaji-emblem-transparent.png" alt="Logo WARASAJI" />
+        <img className="brand-emblem" src={`${import.meta.env.BASE_URL}brand/warasaji-emblem-transparent.png`} alt="Logo WARASAJI" />
         <div className="brand-text">
           <h1>WARASAJI</h1>
           <p>Klik di Kasir • Bunyi di Dapur • Omzet Terpantau</p>

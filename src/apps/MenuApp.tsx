@@ -61,7 +61,7 @@ function QrCard({ url, label, index }: { url: string; label: string; index: numb
   }, [url]);
   return (
     <div className="qr-card">
-      <img className="qr-card-logo" src="/brand/warasaji-emblem-transparent.png" alt="" />
+      <img className="qr-card-logo" src={`${import.meta.env.BASE_URL}brand/warasaji-emblem-transparent.png`} alt="" />
       <div className="qr-card-name">{label}</div>
       {src ? <img className="qr-card-img" src={src} alt={`QR Meja ${index}`} /> : <div className="qr-card-loading">…</div>}
       <div className="qr-card-meja">MEJA {index}</div>
@@ -83,6 +83,15 @@ export default function MenuApp() {
   const [qrCount, setQrCount] = useState(8);
   const [qrGenerated, setQrGenerated] = useState(false);
   const [bookGenerated, setBookGenerated] = useState(false);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState({ nama: '', harga: '', deskripsi: '', kategori_id: '', emoji: '🍽️' });
+  const [catForm, setCatForm] = useState({ nama: '', stasiun: 'dapur' });
+  const [warungForm, setWarungForm] = useState({ nama: '', alamat: '' });
+
+  useEffect(() => {
+    if (manage) setWarungForm({ nama: d.warungName, alamat: d.warungAlamat });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manage]);
   const [memberForm, setMemberForm] = useState({ nama: '', email: '', peran: 'kasir' });
   const [members, setMembers] = useState<MemberRow[]>([]);
   const [trackKode, setTrackKode] = useState(() => {
@@ -154,6 +163,43 @@ export default function MenuApp() {
     setNewMenu({ nama: '', harga: '', kategori_id: '', emoji: '🍽️' });
   }
 
+  function startEdit(m: MenuItem) {
+    setEditId(m.id);
+    setEditForm({
+      nama: m.nama,
+      harga: String(m.harga),
+      deskripsi: m.deskripsi ?? '',
+      kategori_id: m.kategori_id ?? '',
+      emoji: m.emoji ?? '🍽️',
+    });
+  }
+
+  async function handleEditSave(e: React.FormEvent, m: MenuItem) {
+    e.preventDefault();
+    const harga = Number(editForm.harga);
+    if (!editForm.nama.trim() || !Number.isFinite(harga) || harga < 0) return;
+    await d.updateMenu(m, {
+      nama: editForm.nama.trim(),
+      harga,
+      deskripsi: editForm.deskripsi.trim() || null,
+      kategori_id: editForm.kategori_id || null,
+      emoji: editForm.emoji,
+    });
+    setEditId(null);
+  }
+
+  async function handleAddCategory(e: React.FormEvent) {
+    e.preventDefault();
+    if (!catForm.nama.trim()) return;
+    await d.addCategory(catForm.nama.trim(), catForm.stasiun);
+    setCatForm({ nama: '', stasiun: 'dapur' });
+  }
+
+  async function handleWarungSave(e: React.FormEvent) {
+    e.preventDefault();
+    await d.updateWarung({ nama: warungForm.nama, alamat: warungForm.alamat });
+  }
+
   async function loadMembers() {
     if (!supabase || !d.warungId) return;
     const { data } = await supabase
@@ -217,8 +263,8 @@ export default function MenuApp() {
   const canManage = !supabase || !!d.sessionUser;
 
   const qrUrlFor = (n: number) =>
-    `${window.location.origin}/menu?warung=${encodeURIComponent(d.warungSlug ?? d.warungId ?? '')}&meja=${n}`;
-  const warungQrUrl = `${window.location.origin}/menu?warung=${encodeURIComponent(d.warungSlug ?? d.warungId ?? '')}`;
+    `${window.location.origin}${import.meta.env.BASE_URL}menu?warung=${encodeURIComponent(d.warungSlug ?? d.warungId ?? '')}&meja=${n}`;
+  const warungQrUrl = `${window.location.origin}${import.meta.env.BASE_URL}menu?warung=${encodeURIComponent(d.warungSlug ?? d.warungId ?? '')}`;
   const orphanMenus = d.menus.filter(
     (m) => !m.kategori_id || !d.categories.some((c) => c.id === m.kategori_id),
   );
@@ -248,7 +294,7 @@ export default function MenuApp() {
   return (
     <div className="app mnu-wrap">
       <header className="mnu-head">
-        <img className="mnu-logo" src="/brand/warasaji-emblem-transparent.png" alt="Logo WARASAJI" />
+        <img className="mnu-logo" src={`${import.meta.env.BASE_URL}brand/warasaji-emblem-transparent.png`} alt="Logo WARASAJI" />
         <div>
           <h1>{d.warungName}</h1>
           <p>Menu Digital • Pesan langsung ke dapur 🍽️</p>
@@ -276,21 +322,69 @@ export default function MenuApp() {
       {manage && canManage ? (
         <section className="mnu-admin">
           <h2>Kelola Menu</h2>
-          <p className="mnu-admin-note">Aktif/nonaktifkan menu yang habis, atau tambah menu baru. Perubahan langsung tampil di menu pelanggan.</p>
+          <p className="mnu-admin-note">Aktif/nonaktifkan menu yang habis, ubah harga/nama, atau tambah menu baru. Perubahan langsung tampil di menu pelanggan.</p>
+          <form className="mnu-add-form" onSubmit={(e) => void handleWarungSave(e)}>
+            <h3>⚙️ Pengaturan Warung</h3>
+            <label>
+              Nama warung
+              <input value={warungForm.nama} onChange={(e) => setWarungForm({ ...warungForm, nama: e.target.value })} placeholder="Nama warung Anda" />
+            </label>
+            <label>
+              Alamat
+              <input value={warungForm.alamat} onChange={(e) => setWarungForm({ ...warungForm, alamat: e.target.value })} placeholder="mis. Jl. Merdeka No. 10" />
+            </label>
+            <button className="btn-primary" type="submit">Simpan Pengaturan</button>
+          </form>
           <div className="mnu-admin-list">
             {d.menus.map((m) => (
-              <div key={m.id} className="mnu-admin-row">
-                <span className="mnu-admin-emoji">{m.emoji ?? '🍽️'}</span>
-                <span className="mnu-admin-name">
-                  {m.nama} · {formatRupiah(m.harga)}
-                  <small>{categoriesById.get(m.kategori_id ?? '')?.nama ?? 'Tanpa kategori'}</small>
-                </span>
-                <button
-                  className={`btn-secondary ${m.tersedia ? '' : 'off'}`}
-                  onClick={() => void d.toggleMenu(m)}
-                >
-                  {m.tersedia ? 'Tersedia' : 'Habis'}
-                </button>
+              <div key={m.id}>
+                <div className="mnu-admin-row">
+                  <span className="mnu-admin-emoji">{m.emoji ?? '🍽️'}</span>
+                  <span className="mnu-admin-name">
+                    {m.nama} · {formatRupiah(m.harga)}
+                    <small>{categoriesById.get(m.kategori_id ?? '')?.nama ?? 'Tanpa kategori'}</small>
+                  </span>
+                  <button className="btn-secondary" onClick={() => startEdit(m)}>Ubah</button>
+                  <button
+                    className={`btn-secondary ${m.tersedia ? '' : 'off'}`}
+                    onClick={() => void d.toggleMenu(m)}
+                  >
+                    {m.tersedia ? 'Tersedia' : 'Habis'}
+                  </button>
+                </div>
+                {editId === m.id && (
+                  <form className="menu-edit-form" onSubmit={(e) => void handleEditSave(e, m)}>
+                    <label>
+                      Nama menu
+                      <input value={editForm.nama} onChange={(e) => setEditForm({ ...editForm, nama: e.target.value })} required />
+                    </label>
+                    <label>
+                      Harga (Rp)
+                      <input type="number" min={0} value={editForm.harga} onChange={(e) => setEditForm({ ...editForm, harga: e.target.value })} required />
+                    </label>
+                    <label className="full">
+                      Deskripsi
+                      <input value={editForm.deskripsi} onChange={(e) => setEditForm({ ...editForm, deskripsi: e.target.value })} placeholder="opsional" />
+                    </label>
+                    <label>
+                      Kategori
+                      <select value={editForm.kategori_id} onChange={(e) => setEditForm({ ...editForm, kategori_id: e.target.value })}>
+                        <option value="">Tanpa kategori</option>
+                        {d.categories.map((c) => (
+                          <option key={c.id} value={c.id}>{c.nama}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Emoji
+                      <input value={editForm.emoji} onChange={(e) => setEditForm({ ...editForm, emoji: e.target.value })} maxLength={4} />
+                    </label>
+                    <div className="full qr-controls-btns" style={{ marginTop: 0 }}>
+                      <button type="submit" className="btn-primary">Simpan Perubahan</button>
+                      <button type="button" className="btn-secondary" onClick={() => setEditId(null)}>Batal</button>
+                    </div>
+                  </form>
+                )}
               </div>
             ))}
           </div>
@@ -319,11 +413,26 @@ export default function MenuApp() {
             </label>
             <button className="btn-primary" type="submit">+ Tambah Menu</button>
           </form>
+          <form className="mnu-add-form" onSubmit={(e) => void handleAddCategory(e)}>
+            <h3>🗂️ Tambah Kategori</h3>
+            <label>
+              Nama kategori
+              <input required value={catForm.nama} onChange={(e) => setCatForm({ ...catForm, nama: e.target.value })} placeholder="mis. Paket Hemat" />
+            </label>
+            <label>
+              Stasiun
+              <select value={catForm.stasiun} onChange={(e) => setCatForm({ ...catForm, stasiun: e.target.value })}>
+                <option value="dapur">🍳 Dapur</option>
+                <option value="bar">🧋 Bar / Minuman</option>
+              </select>
+            </label>
+            <button className="btn-secondary" type="submit">+ Tambah Kategori</button>
+          </form>
           {supabase && (
             <div className="book-controls">
               <h3>👥 Tim Warung (Undang Anggota)</h3>
               <p className="mnu-admin-note">
-                Undang kasir/dapur dengan email mereka. Orang tersebut <strong>daftar akun di Aplikasi Lengkap (<a href="/app">/app</a>)</strong> memakai
+                Undang kasir/dapur dengan email mereka. Orang tersebut <strong>daftar akun di Aplikasi Lengkap (<a href={`${import.meta.env.BASE_URL}app`}>/app</a>)</strong> memakai
                 email yang sama, lalu masuk — profilnya otomatis tertaut ke warung ini dan langsung bisa membuka Kasir/Dapur.
               </p>
               <div className="mnu-admin-list">
@@ -409,7 +518,7 @@ export default function MenuApp() {
             </div>
           </div>
           <p className="mnu-admin-note">
-            Untuk impor massal dari foto buku menu, gunakan <a href="/app">Aplikasi Lengkap → tab Owner → MenuSnap</a>.
+            Untuk impor massal dari foto buku menu, gunakan <a href={`${import.meta.env.BASE_URL}app`}>Aplikasi Lengkap → tab Owner → MenuSnap</a>.
           </p>
         </section>
       ) : (
@@ -543,7 +652,7 @@ export default function MenuApp() {
       {bookGenerated && (
         <section className="book-sheet" aria-label="Buku menu untuk dicetak">
           <div className="book-page book-cover">
-            <img className="book-cover-logo" src="/brand/warasaji-logo-nusantara.png" alt="WARASAJI" />
+            <img className="book-cover-logo" src={`${import.meta.env.BASE_URL}brand/warasaji-logo-nusantara.png`} alt="WARASAJI" />
             <h2>{d.warungName}</h2>
             <p className="book-cover-sub">BUKU MENU</p>
             <QrImg url={warungQrUrl} className="book-qr-img" />
@@ -576,8 +685,8 @@ export default function MenuApp() {
       )}
 
       <footer className="mnu-foot">
-        Ditenagai <a href="/">WARASAJI</a> • Klik di Kasir • Bunyi di Dapur • Omzet Terpantau
-        {d.warungSlug && <> • Tautan meja: /menu?warung={d.warungSlug}&meja=1</>}
+        Ditenagai <a href={import.meta.env.BASE_URL}>WARASAJI</a> • Klik di Kasir • Bunyi di Dapur • Omzet Terpantau
+        {d.warungSlug && <> • Tautan meja: {`${import.meta.env.BASE_URL}menu?warung=${d.warungSlug}&meja=1`}</>}
       </footer>
     </div>
   );

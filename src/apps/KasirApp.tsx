@@ -122,7 +122,7 @@ export default function KasirApp() {
           <h1>Belum Terhubung</h1>
           <p className="auth-tag">Akun Anda belum menjadi anggota warung mana pun. Hubungi super-admin platform untuk ditautkan, atau daftar warung baru.</p>
           <button className="btn-secondary" onClick={() => void supabase?.auth.signOut()}>Keluar</button>{' '}
-          <a className="btn-primary" href="/app">Ke Aplikasi Lengkap</a>
+          <a className="btn-primary" href={`${import.meta.env.BASE_URL}app`}>Ke Aplikasi Lengkap</a>
         </div>
       </div>
     );
@@ -176,15 +176,15 @@ export default function KasirApp() {
   return (
     <div className="app">
       <header className="kas-head">
-        <img src="/brand/warasaji-emblem-transparent.png" alt="Logo WARASAJI" />
+        <img src={`${import.meta.env.BASE_URL}brand/warasaji-emblem-transparent.png`} alt="Logo WARASAJI" />
         <div>
           <h1>🧾 Kasir</h1>
           <p>{d.warungName}</p>
         </div>
         <span className={`mode-badge ${supabase ? 'live' : ''}`}>{supabase ? '🟢 Live' : '🟠 Demo Lokal'}</span>
         <nav className="kas-links">
-          <a className="btn-secondary" href="/">← Semua Aplikasi</a>
-          <a className="btn-secondary" href="/dapur">👨‍🍳 Dapur</a>
+          <a className="btn-secondary" href={import.meta.env.BASE_URL}>← Semua Aplikasi</a>
+          <a className="btn-secondary" href={`${import.meta.env.BASE_URL}dapur`}>👨‍🍳 Dapur</a>
           {d.sessionUser && (
             <button className="btn-secondary" onClick={() => void supabase?.auth.signOut()}>Keluar</button>
           )}

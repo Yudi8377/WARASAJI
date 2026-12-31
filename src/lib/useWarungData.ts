@@ -48,6 +48,7 @@ export function useWarungData() {
   const [warungId, setWarungId] = useState<string | null>(null);
   const [warungName, setWarungName] = useState('Warung Contoh — WARASAJI Demo');
   const [warungSlug, setWarungSlug] = useState<string | null>(null);
+  const [warungAlamat, setWarungAlamat] = useState('');
   const [categories, setCategories] = useState<Category[]>([]);
   const [menus, setMenus] = useState<MenuItem[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -105,7 +106,7 @@ export function useWarungData() {
         supabase.from('payments').select('*').order('created_at', { ascending: false }).limit(200),
         supabase.from('plans').select('*').order('urutan'),
         supabase.from('subscriptions').select('*').order('created_at', { ascending: false }),
-        supabase.from('warungs').select('id, nama, slug, is_active').order('created_at'),
+        supabase.from('warungs').select('id, nama, slug, is_active, alamat').order('created_at'),
       ]);
 
       if (menuRes.error) {
@@ -130,6 +131,7 @@ export function useWarungData() {
         if (mine) {
           setWarungName(mine.nama);
           setWarungSlug(mine.slug);
+          setWarungAlamat(mine.alamat ?? '');
         }
       }
     },
@@ -199,6 +201,11 @@ export function useWarungData() {
 
     if (!supabase) {
       applyLocal(loadLocal());
+      try {
+        const saved = JSON.parse(localStorage.getItem('warasaji_warung_settings') ?? '{}') as { nama?: string; alamat?: string };
+        if (saved.nama) setWarungName(saved.nama);
+        if (saved.alamat) setWarungAlamat(saved.alamat);
+      } catch { /* abaikan */ }
       unsubLocal = onLocalChange(() => applyLocal(loadLocal()));
       setAuthChecked(true);
       setLoading(false);
@@ -486,6 +493,76 @@ export function useWarungData() {
     };
   }
 
+  async function updateWarung(patch: { nama?: string; alamat?: string }) {
+    const nama = patch.nama?.trim();
+    const alamat = patch.alamat?.trim();
+    if (supabase && warungId) {
+      const payload: Record<string, string | null> = {};
+      if (nama) payload.nama = nama;
+      if (alamat !== undefined) payload.alamat = alamat || null;
+      const { error } = await supabase.from('warungs').update(payload).eq('id', warungId);
+      if (error) {
+        flash(`Gagal menyimpan pengaturan: ${error.message}`);
+        return;
+      }
+      await loadAll(warungId);
+    } else {
+      try {
+        const prev = JSON.parse(localStorage.getItem('warasaji_warung_settings') ?? '{}') as { nama?: string; alamat?: string };
+        localStorage.setItem('warasaji_warung_settings', JSON.stringify({
+          nama: nama || prev.nama || warungName,
+          alamat: alamat !== undefined ? alamat : prev.alamat ?? '',
+        }));
+      } catch { /* abaikan */ }
+      if (nama) setWarungName(nama);
+      if (alamat !== undefined) setWarungAlamat(alamat);
+    }
+    flash('✅ Pengaturan warung disimpan.');
+  }
+
+  async function updateMenu(menu: MenuItem, patch: Partial<MenuItem>) {
+    if (supabase && warungId) {
+      const fields: Record<string, unknown> = {};
+      (['nama', 'harga', 'deskripsi', 'kategori_id', 'emoji', 'tersedia', 'terlaris'] as const).forEach((k) => {
+        if (patch[k] !== undefined) fields[k] = patch[k];
+      });
+      const { error } = await supabase.from('menus').update(fields).eq('id', menu.id);
+      if (error) {
+        flash(`Gagal mengubah menu: ${error.message}`);
+        return;
+      }
+      await loadAll(warungId);
+    } else {
+      commitLocal((st) => ({
+        ...st,
+        menus: st.menus.map((m) => (m.id === menu.id ? { ...m, ...patch } : m)),
+      }));
+    }
+    flash(`Menu "${patch.nama ?? menu.nama}" diperbarui.`);
+  }
+
+  async function addCategory(nama: string, stasiun: string) {
+    if (supabase && warungId) {
+      const { error } = await supabase.from('categories').insert({
+        warung_id: warungId,
+        nama,
+        stasiun,
+        urutan: categories.length + 1,
+      });
+      if (error) {
+        flash(`Gagal menambah kategori: ${error.message}`);
+        return;
+      }
+      await loadAll(warungId);
+    } else {
+      commitLocal((st) => ({
+        ...st,
+        categories: [...st.categories, { id: uid(), nama, stasiun, urutan: st.categories.length + 1 }],
+      }));
+    }
+    flash(`Kategori "${nama}" ditambahkan.`);
+  }
+
   async function reload() {
     if (warungId) await loadAll(warungId);
   }
@@ -497,6 +574,7 @@ export function useWarungData() {
     warungId,
     warungName,
     warungSlug,
+    warungAlamat,
     categories,
     menus,
     orders,
@@ -515,6 +593,9 @@ export function useWarungData() {
     toggleMenu,
     addMenu,
     getOrderStatus,
+    updateWarung,
+    updateMenu,
+    addCategory,
     reload,
   };
 }

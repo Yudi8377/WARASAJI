@@ -2,28 +2,35 @@ import { supabase } from '../lib/supabase';
 
 const APPS = [
   {
-    href: '/menu',
+    href: `${import.meta.env.BASE_URL}menu`,
     icon: '🍽️',
     title: 'Menu Pelanggan',
     desc: 'Menu digital untuk meja pelanggan. Pelanggan memilih menu, pesanannya langsung masuk ke dapur.',
     tag: 'Untuk pelanggan • tanpa login',
   },
   {
-    href: '/kasir',
+    href: `${import.meta.env.BASE_URL}kasir`,
     icon: '🧾',
     title: 'Kasir',
     desc: 'Buku menu besar untuk kasir: buat pesanan per meja, kirim ke dapur, lalu terima pembayaran.',
     tag: 'Untuk kasir warung',
   },
   {
-    href: '/dapur',
+    href: `${import.meta.env.BASE_URL}dapur`,
     icon: '👨‍🍳',
     title: 'Dapur',
     desc: 'Layar dapur dengan tiket pesanan besar, timer berwarna, dan bunyi pesanan baru.',
     tag: 'Untuk juru masak',
   },
   {
-    href: '/admin',
+    href: `${import.meta.env.BASE_URL}bos`,
+    icon: '📊',
+    title: 'Laporan Bos',
+    desc: 'Omzet hari ini & 7 hari, grafik penjualan, menu terlaris, dan transaksi terakhir — untuk pemilik warung.',
+    tag: 'Untuk pemilik warung',
+  },
+  {
+    href: `${import.meta.env.BASE_URL}admin`,
     icon: '🗺️',
     title: 'Dashboard Admin',
     desc: 'Panel platform: kelola warung tenant, paket langganan, masa trial, dan MRR WARASAJI.',
@@ -35,7 +42,7 @@ export default function HubPage() {
   return (
     <div className="app hub-wrap">
       <header className="hub-head">
-        <img className="hub-logo" src="/brand/warasaji-logo-nusantara.png" alt="Logo WARASAJI" />
+        <img className="hub-logo" src={`${import.meta.env.BASE_URL}brand/warasaji-logo-nusantara.png`} alt="Logo WARASAJI" />
         <h1>WARASAJI</h1>
         <p className="hub-tagline">Klik di Kasir • Bunyi di Dapur • Omzet Terpantau</p>
         <p className="hub-sub">
@@ -58,7 +65,7 @@ export default function HubPage() {
         ))}
       </main>
 
-      <a className="hub-wide" href="/app">
+      <a className="hub-wide" href={`${import.meta.env.BASE_URL}app`}>
         <span className="hub-card-icon" aria-hidden>📱</span>
         <span>
           <strong>Aplikasi Lengkap (semua tab)</strong>

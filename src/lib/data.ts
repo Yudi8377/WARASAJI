@@ -197,4 +197,5 @@ export interface TenantWarung {
   nama: string;
   slug: string | null;
   is_active: boolean;
+  alamat?: string | null;
 }

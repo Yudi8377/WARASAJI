@@ -624,3 +624,18 @@ input:focus, select:focus { outline: 2px solid var(--gold); border-color: var(--
 .adm-chip.siap { background: #4f7c38; }
 .adm-chip.selesai { background: #5c564c; }
 .adm-chip.churn { background: #b3352c; }
+
+/* ---------- Laporan Bos & edit menu ---------- */
+.bos-chart { display: flex; align-items: flex-end; gap: 10px; height: 200px; padding-top: 8px; }
+.bos-bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; height: 100%; min-width: 0; }
+.bos-bar-fill { width: 100%; max-width: 54px; background: linear-gradient(180deg, var(--gold), var(--terra)); border-radius: 10px 10px 4px 4px; min-height: 4px; }
+.bos-bar.today .bos-bar-fill { background: linear-gradient(180deg, #7ba05b, var(--green)); }
+.bos-bar-value { font-size: .72rem; font-weight: 800; color: var(--indigo); white-space: nowrap; }
+.bos-bar-label { font-size: .72rem; font-weight: 800; color: #8a8172; text-transform: capitalize; }
+.bos-top-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1.5px dashed var(--line); font-weight: 700; }
+.bos-top-row b { color: var(--terra); white-space: nowrap; }
+.menu-edit-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #fff; border: 1.5px solid var(--line); border-radius: 14px; padding: 12px; margin: 6px 0 10px; }
+.menu-edit-form label { font-weight: 800; display: block; }
+.menu-edit-form input, .menu-edit-form select { width: 100%; margin-top: 6px; }
+.menu-edit-form .full { grid-column: 1 / -1; }
+@media (max-width: 640px) { .menu-edit-form { grid-template-columns: 1fr; } }

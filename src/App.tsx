@@ -4,6 +4,7 @@ import MenuApp from './apps/MenuApp';
 import KasirApp from './apps/KasirApp';
 import DapurApp from './apps/DapurApp';
 import AdminApp from './apps/AdminApp';
+import BosApp from './apps/BosApp';
 
 /**
  * Router WARASAJI berdasarkan pathname:
@@ -12,14 +13,18 @@ import AdminApp from './apps/AdminApp';
  *   /kasir   Aplikasi kasir
  *   /dapur   Layar dapur
  *   /admin   Dashboard super-admin platform
+ *   /bos     Laporan pemilik warung
  *   /app     Aplikasi lengkap 4-tab (Kasir • Dapur • Owner • Platform)
  */
 export default function App() {
-  const path = window.location.pathname;
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+  const rawPath = window.location.pathname;
+  const path = base && rawPath.startsWith(base) ? rawPath.slice(base.length) || '/' : rawPath;
   if (path.startsWith('/menu')) return <MenuApp />;
   if (path.startsWith('/kasir')) return <KasirApp />;
   if (path.startsWith('/dapur')) return <DapurApp />;
   if (path.startsWith('/admin')) return <AdminApp />;
+  if (path.startsWith('/bos')) return <BosApp />;
   if (path.startsWith('/app')) return <MainApp />;
   return <HubPage />;
 }

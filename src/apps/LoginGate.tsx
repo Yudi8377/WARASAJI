@@ -18,7 +18,7 @@ export default function LoginGate({ title, subtitle }: { title: string; subtitle
   return (
     <div className="app auth-wrap">
       <div className="auth-card">
-        <img className="auth-emblem" src="/brand/warasaji-emblem-transparent.png" alt="Logo WARASAJI" />
+        <img className="auth-emblem" src={`${import.meta.env.BASE_URL}brand/warasaji-emblem-transparent.png`} alt="Logo WARASAJI" />
         <h1>{title}</h1>
         <p className="auth-tag">{subtitle ?? 'Masuk dengan akun anggota warung Anda'}</p>
         <form onSubmit={(ev) => void handleSubmit(ev)}>
@@ -36,8 +36,8 @@ export default function LoginGate({ title, subtitle }: { title: string; subtitle
         </form>
         {msg && <p className="auth-msg">{msg}</p>}
         <p className="auth-note">
-          Belum punya akun? <a href="/app">Daftar warung baru</a> lewat aplikasi lengkap, atau kembali ke{' '}
-          <a href="/">semua aplikasi</a>.
+          Belum punya akun? <a href={`${import.meta.env.BASE_URL}app`}>Daftar warung baru</a> lewat aplikasi lengkap, atau kembali ke{' '}
+          <a href={import.meta.env.BASE_URL}>semua aplikasi</a>.
         </p>
       </div>
     </div>

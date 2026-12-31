@@ -485,3 +485,16 @@ Presentasi visual konsep ini: `WARASAJI-Konsep-Presentasi.html`.
 - **Kelola Menu lengkap** (`/menu` → Kelola Menu): **Pengaturan Warung** (nama + alamat; tampil di header menu, sampul buku, dan laporan), **Ubah menu** (nama/harga/deskripsi/kategori/emoji), dan **Tambah Kategori** (stasiun dapur/bar). Hook baru: `updateWarung`, `updateMenu`, `addCategory` (Live + Demo Lokal; alamat demo tersimpan lokal).
 - **Migrasi (6) `0006_kedaluwarsa_otomatis.sql` diterapkan:** RPC `expire_subscriptions` (khusus super-admin) menandai langganan lewat masa menjadi `jatuh_tempo` di database; Dashboard Admin memanggilnya otomatis saat dibuka dan memberi tahu jumlahnya.
 - Semua varian build (root & GitHub Pages) menyertakan rute `/bos`; tidak ada regresi — ketujuh rute terverifikasi 200.
+
+---
+
+## Adendum 14 — Jenjang Paket Nyata & Modul Manajemen (31 Desember 2026)
+
+- **Paket kini membedakan fitur secara nyata** (kolom `plans.fitur` menjadi sumber kebenaran gating; migrasi **0008**):
+  - **Starter Rp49.000/bln** (1 warung, maks 2 perangkat, tim 3 akun): Menu QR & buku menu, kasir + dapur bersuara, Laporan Bos, tutup buku WA, kasbon pelanggan dasar.
+  - **Pro Rp99.000/bln** (maks 10 perangkat, tim 15 akun): semua Starter **+ Inventori & resep/HPP, SDM & payroll, CRM pelanggan, Pembelian & hutang supplier (ERP-lite)**.
+  - **Cabang Rp249.000/bln** (perangkat/tim nyaris tak terbatas): semua Pro **+ multi-cabang, laporan konsolidasi omzet, transfer stok antar-cabang, support prioritas**.
+- **Halaman baru `/kelola` (Manajemen Warung)** dengan 5 tab: 📦 Inventori & HPP (stok bahan + alert stok menipis + resep per menu + margin per menu), 👥 SDM & Gaji (karyawan, gaji pokok, kasbon karyawan, potong gaji, estimasi gaji bersih), 🎯 Pelanggan/CRM (poin loyalitas, tombol chat WA, kasbon pelanggan), 🧾 Pembelian/ERP-lite (pemasok, jatuh tempo, hutang supplier; memilih bahan otomatis menambah stok), 🏪 Cabang (daftar outlet + omzet hari ini per cabang). Tab di luar paket menampilkan kartu kunci 🔒 + tawaran naik paket.
+- **Database (migrasi 0008 terpasang live):** `ingredients` + kolom `harga_satuan`; tabel baru `karyawan`, `kasbon_karyawan`, `pelanggan`, `pembelian` (RLS tenant per peran); **trigger `kurangi_stok_item`** memotong stok bahan sesuai resep setiap pesanan masuk (QR maupun kasir). Seed demo: 7 bahan, 12 baris resep untuk 5 menu, 3 karyawan, 2 pelanggan.
+- **Gating di aplikasi:** hook `useWarungData` mengekspos `paketAktif` & `punyaFitur(key)` dari langganan×paket (mode lokal: paket tersimpan, default Pro); halaman Manajemen menyediakan **simulator pratinjau paket** agar pemilik bisa melihat efek naik/turun paket (hanya memengaruhi tampilan, bukan tagihan).
+- **Verifikasi live:** promo `place_public_order` 2× Nasi Goreng Spesial mengurangi Beras 50→49,5 kg, Ayam 8→7,8 kg, Telur & Minyak sesuai resep; data uji dibersihkan. Semua 8 rute (termasuk `/kelola`) terverifikasi 200 pada build root.

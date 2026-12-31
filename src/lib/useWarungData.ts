@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { supabase, resolveUserContext } from './supabase';
 import {
@@ -26,9 +26,9 @@ export interface CartLineInput {
 }
 
 export const DEMO_PLANS: Plan[] = [
-  { id: 'plan-starter', nama: 'Starter', deskripsi: 'Kasir, dapur bersuara, laporan bos, kasbon digital', harga_bulan: 49000, harga_tahun: 490000, max_perangkat: 2, fitur: {}, urutan: 1 },
-  { id: 'plan-pro', nama: 'Pro', deskripsi: 'Semua Starter + QR Meja + stok & HPP otomatis', harga_bulan: 99000, harga_tahun: 990000, max_perangkat: 10, fitur: {}, urutan: 2 },
-  { id: 'plan-cabang', nama: 'Cabang', deskripsi: 'Banyak cabang dalam satu jaringan', harga_bulan: 249000, harga_tahun: 2490000, max_perangkat: null, fitur: {}, urutan: 3 },
+  { id: 'plan-starter', nama: 'Starter', deskripsi: 'Menu QR, kasir, dapur bersuara, laporan bos & kasbon pelanggan — untuk 1 warung.', harga_bulan: 49000, harga_tahun: 490000, max_perangkat: 2, fitur: { kasir: true, dapur: true, bos: true, qr_meja: true, laporan_wa: true, kasbon: true, inventori: false, stok_hpp: false, sdm_payroll: false, crm: false, erp_pembelian: false, multi_cabang: false, konsolidasi: false, transfer_stok: false, maks_tim: 3, prioritas_support: false }, urutan: 1 },
+  { id: 'plan-pro', nama: 'Pro', deskripsi: 'Semua Starter + inventori & HPP/resep, SDM & gaji, CRM pelanggan, pembelian & hutang supplier.', harga_bulan: 99000, harga_tahun: 990000, max_perangkat: 10, fitur: { kasir: true, dapur: true, bos: true, qr_meja: true, laporan_wa: true, kasbon: true, inventori: true, stok_hpp: true, sdm_payroll: true, crm: true, erp_pembelian: true, multi_cabang: false, konsolidasi: false, transfer_stok: false, maks_tim: 15, prioritas_support: false }, urutan: 2 },
+  { id: 'plan-cabang', nama: 'Cabang', deskripsi: 'Semua Pro + banyak cabang, laporan konsolidasi, transfer stok antar-cabang, support prioritas.', harga_bulan: 249000, harga_tahun: 2490000, max_perangkat: null, fitur: { kasir: true, dapur: true, bos: true, qr_meja: true, laporan_wa: true, kasbon: true, inventori: true, stok_hpp: true, sdm_payroll: true, crm: true, erp_pembelian: true, multi_cabang: true, konsolidasi: true, transfer_stok: true, maks_tim: 9999, prioritas_support: true }, urutan: 3 },
 ];
 
 const uid = () =>
@@ -55,6 +55,17 @@ export function useWarungData() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [plans, setPlans] = useState<Plan[]>(DEMO_PLANS);
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
+  // Pratinjau paket (simulator jenjang) — hanya memengaruhi tampilan fitur.
+  const [paketPreview, setPaketPreviewState] = useState<string | null>(() => {
+    try { return localStorage.getItem('warasaji_paket_preview'); } catch { return null; }
+  });
+  const setPaketPreview = useCallback((id: string | null) => {
+    setPaketPreviewState(id);
+    try {
+      if (id) localStorage.setItem('warasaji_paket_preview', id);
+      else localStorage.removeItem('warasaji_paket_preview');
+    } catch { /* abaikan */ }
+  }, []);
   const [tenants, setTenants] = useState<TenantWarung[]>([]);
   const [sessionUser, setSessionUser] = useState<User | null>(null);
   const [peran, setPeran] = useState<string | null>(null);
@@ -268,12 +279,16 @@ export function useWarungData() {
   ): Promise<string | null> {
     if (lines.length === 0) return null;
     const subtotal = lines.reduce((s, l) => s + l.menu.harga * l.qty, 0);
-    const kode = nextQueueCode();
+    let kode = nextQueueCode();
     const items = buildItems(lines);
     const noMeja = opts.noMeja?.trim() ? opts.noMeja.trim() : null;
     const tipe = opts.tipe ?? (noMeja ? 'dine_in' : 'takeaway');
 
     if (supabase && warungId) {
+      // Kode antrean wajib dari counter atomik di server (migrasi 0007) —
+      // hitungan lokal per-perangkat pasti tabrakan antar HP kasir.
+      const { data: kodeServer } = await supabase.rpc('next_kode_antrean', { p_warung: warungId });
+      if (typeof kodeServer === 'string' && kodeServer) kode = kodeServer;
       const { data, error } = await supabase
         .from('orders')
         .insert({
@@ -567,10 +582,34 @@ export function useWarungData() {
     if (warungId) await loadAll(warungId);
   }
 
+  // Paket efektif: pratinjau simulator > langganan live > paket demo lokal (default Pro).
+  const paketAktif: Plan | null = useMemo(() => {
+    const byId = (id?: string | null) => plans.find((p) => p.id === id) ?? null;
+    if (paketPreview) return byId(paketPreview) ?? plans[0] ?? null;
+    if (supabase) {
+      const sub =
+        subscriptions.find((s) => s.warung_id === warungId && (s.status === 'aktif' || s.status === 'trial')) ??
+        subscriptions.find((s) => s.warung_id === warungId);
+      return byId(sub?.plan_id) ?? plans.find((p) => p.nama === 'Starter') ?? plans[0] ?? null;
+    }
+    let saved: string | null = null;
+    try { saved = localStorage.getItem('warasaji_plan'); } catch { /* abaikan */ }
+    return byId(saved) ?? plans.find((p) => p.nama === 'Pro') ?? plans[0] ?? null;
+  }, [plans, subscriptions, warungId, paketPreview]);
+
+  const punyaFitur = useCallback(
+    (kunci: string) => paketAktif?.fitur?.[kunci] === true,
+    [paketAktif],
+  );
+
   return {
     loading,
     notice,
     flash,
+    paketAktif,
+    punyaFitur,
+    paketPreview,
+    setPaketPreview,
     warungId,
     warungName,
     warungSlug,

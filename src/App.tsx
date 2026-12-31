@@ -5,6 +5,7 @@ import KasirApp from './apps/KasirApp';
 import DapurApp from './apps/DapurApp';
 import AdminApp from './apps/AdminApp';
 import BosApp from './apps/BosApp';
+import KelolaApp from './apps/KelolaApp';
 
 /**
  * Router WARASAJI berdasarkan pathname:
@@ -25,6 +26,7 @@ export default function App() {
   if (path.startsWith('/dapur')) return <DapurApp />;
   if (path.startsWith('/admin')) return <AdminApp />;
   if (path.startsWith('/bos')) return <BosApp />;
+  if (path.startsWith('/kelola')) return <KelolaApp />;
   if (path.startsWith('/app')) return <MainApp />;
   return <HubPage />;
 }

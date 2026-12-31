@@ -179,6 +179,87 @@ export interface Plan {
   urutan: number;
 }
 
+/** Label fitur paket (kunci sesuai kolom plans.fitur di database). */
+export const FITUR_LABELS: Record<string, string> = {
+  kasir: 'Kasir & dapur bersuara',
+  dapur: 'Layar dapur',
+  bos: 'Laporan Bos',
+  qr_meja: 'Menu QR meja & buku menu',
+  laporan_wa: 'Tutup buku via WhatsApp',
+  kasbon: 'Kasbon pelanggan',
+  inventori: 'Inventori bahan baku',
+  stok_hpp: 'Resep & HPP otomatis',
+  sdm_payroll: 'SDM & payroll (gaji + kasbon karyawan)',
+  crm: 'CRM pelanggan (poin & riwayat)',
+  erp_pembelian: 'Pembelian & hutang supplier (ERP-lite)',
+  multi_cabang: 'Multi-cabang',
+  konsolidasi: 'Laporan konsolidasi semua cabang',
+  transfer_stok: 'Transfer stok antar-cabang',
+  prioritas_support: 'Support prioritas',
+};
+
+/** Tipe data modul Manajemen (Inventori, SDM, CRM, Pembelian) — migrasi 0008. */
+export interface Bahan {
+  id: string;
+  nama: string;
+  satuan: string;
+  stok: number;
+  stok_minimum: number;
+  harga_satuan: number;
+}
+
+export interface Resep {
+  menu_id: string;
+  bahan_id: string;
+  jumlah: number;
+}
+
+export interface Karyawan {
+  id: string;
+  nama: string;
+  peran: string;
+  gaji_pokok: number;
+  aktif: boolean;
+}
+
+export interface KasbonKaryawan {
+  id: string;
+  karyawan_id: string;
+  nominal: number;
+  keterangan: string;
+  dipotong: boolean;
+  created_at?: string;
+}
+
+export interface Pelanggan {
+  id: string;
+  nama: string;
+  whatsapp: string;
+  poin: number;
+  catatan: string;
+}
+
+export interface KasbonPelanggan {
+  id: string;
+  nama_pelanggan: string;
+  nominal: number;
+  lunas: boolean;
+  catatan: string;
+  created_at?: string;
+}
+
+export interface Pembelian {
+  id: string;
+  pemasok: string;
+  keterangan: string;
+  bahan_id: string | null;
+  jumlah: number;
+  total: number;
+  jatuh_tempo: string | null;
+  lunas: boolean;
+  created_at?: string;
+}
+
 export interface Subscription {
   id: string;
   warung_id: string;

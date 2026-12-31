@@ -639,3 +639,63 @@ input:focus, select:focus { outline: 2px solid var(--gold); border-color: var(--
 .menu-edit-form input, .menu-edit-form select { width: 100%; margin-top: 6px; }
 .menu-edit-form .full { grid-column: 1 / -1; }
 @media (max-width: 640px) { .menu-edit-form { grid-template-columns: 1fr; } }
+
+/* ===== Halaman Manajemen (/kelola) — paket & modul ===== */
+.kelola-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.kelola-tabs button { padding: 10px 14px; border-radius: 999px; border: 1px solid #e2d9c8; background: #fffaf0; font-weight: 600; cursor: pointer; }
+.kelola-tabs button.on { background: #b7791f; color: #fff; border-color: #b7791f; }
+
+.kelola-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 4px 0 18px; }
+.kelola-plan { border: 1px solid #e2d9c8; border-radius: 16px; padding: 14px 16px; background: #fffdf7; }
+.kelola-plan.active { border-color: #2e7d32; box-shadow: 0 0 0 2px rgba(46,125,50,.25); }
+.kelola-plan h4 { margin: 0 0 6px; display: flex; gap: 8px; align-items: center; }
+.kelola-plan-harga { font-size: 22px; font-weight: 800; color: #b7791f; }
+.kelola-plan-harga small { font-size: 12px; color: #8a7a5c; font-weight: 600; }
+.kelola-plan ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: #4a4234; }
+.kelola-plan li { margin: 3px 0; }
+
+.kelola-lock { text-align: center; border: 2px dashed #d8c9a3; border-radius: 20px; padding: 32px 20px; background: #fffaf0; }
+.kelola-lock-icon { font-size: 40px; }
+.kelola-lock-paket { color: #6b5d43; }
+.kelola-select { padding: 9px 12px; border-radius: 10px; border: 1px solid #d8c9a3; background: #fff; font-weight: 600; }
+
+.kelola-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 12px 0; }
+.kelola-card { border: 1px solid #e2d9c8; border-radius: 16px; padding: 14px 16px; background: #fffdf7; }
+.kelola-card-alert { border-color: #e0a100; background: #fff8e1; }
+.kelola-card-off { opacity: .55; }
+.kelola-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.kelola-big { font-size: 26px; font-weight: 800; margin: 6px 0 2px; }
+.kelola-big small { font-size: 13px; color: #8a7a5c; }
+.kelola-sub { font-size: 13px; color: #6b5d43; line-height: 1.45; }
+.kelola-badge-alert { font-size: 12px; font-weight: 700; color: #8d6e00; background: #ffecb3; padding: 2px 8px; border-radius: 999px; }
+.kelola-pill { font-size: 12px; font-weight: 700; background: #efe6d0; color: #6b5d43; padding: 2px 9px; border-radius: 999px; }
+.kelola-pill.ok { background: #dcedc8; color: #33691e; }
+.kelola-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.kelola-actions button, .kelola-wa { padding: 7px 12px; border-radius: 10px; border: 1px solid #d8c9a3; background: #fff; font-weight: 600; cursor: pointer; text-decoration: none; color: inherit; font-size: 14px; }
+.kelola-wa { background: #e8f5e9; border-color: #a5d6a7; }
+.kelola-empty { color: #8a7a5c; font-style: italic; }
+
+.kelola-stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 12px 0; }
+.kelola-stat { border: 1px solid #e2d9c8; border-radius: 16px; padding: 12px 16px; background: #fffdf7; display: flex; flex-direction: column; }
+.kelola-stat span { font-size: 12px; color: #8a7a5c; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.kelola-stat strong { font-size: 20px; margin-top: 4px; }
+
+.kelola-form, .kelola-panel { border: 1px solid #e2d9c8; border-radius: 16px; padding: 16px; background: #fffdf7; margin: 12px 0; }
+.kelola-form h3, .kelola-panel h3 { margin-top: 0; }
+.kelola-form-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.kelola-form-row.col { flex-direction: column; align-items: stretch; }
+.kelola-form-row input, .kelola-form-row select { padding: 10px 12px; border-radius: 10px; border: 1px solid #d8c9a3; background: #fff; font-size: 14px; }
+.kelola-form-row button, .kelola-primary { padding: 10px 16px; border-radius: 10px; border: none; background: #b7791f; color: #fff; font-weight: 700; cursor: pointer; }
+.kelola-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.kelola-two .kelola-form { margin: 0; }
+.kelola-note { color: #6b5d43; font-size: 14px; line-height: 1.5; }
+
+.kelola-hpp-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.kelola-hpp-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 9px 13px; border-radius: 12px; border: 1px solid #d8c9a3; background: #fff; font-size: 13px; cursor: pointer; text-align: left; }
+.kelola-hpp-item.on { border-color: #b7791f; background: #fff3d6; }
+.kelola-resep-form { border-top: 1px dashed #d8c9a3; padding-top: 12px; margin-top: 4px; }
+.kelola-resep-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px dotted #e8ddc4; }
+.kelola-resep-row input { width: 130px; padding: 8px 10px; border-radius: 9px; border: 1px solid #d8c9a3; }
+
+.kelola-line { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 4px; border-bottom: 1px dotted #e8ddc4; flex-wrap: wrap; }
+.kelola-line button { padding: 7px 12px; border-radius: 10px; border: 1px solid #d8c9a3; background: #fff; font-weight: 600; cursor: pointer; }

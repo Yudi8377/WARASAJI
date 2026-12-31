@@ -30,6 +30,13 @@ const APPS = [
     tag: 'Untuk pemilik warung',
   },
   {
+    href: `${import.meta.env.BASE_URL}kelola`,
+    icon: '🗂️',
+    title: 'Manajemen Warung',
+    desc: 'Inventori & HPP, SDM & gaji, CRM pelanggan, pembelian supplier, sampai multi-cabang — sesuai paket langganan.',
+    tag: 'Fitur paket Pro & Cabang',
+  },
+  {
     href: `${import.meta.env.BASE_URL}admin`,
     icon: '🗺️',
     title: 'Dashboard Admin',

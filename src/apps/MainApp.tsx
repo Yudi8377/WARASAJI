@@ -41,9 +41,9 @@ const uid = () =>
 const menuEmoji = (m: MenuItem) => m.emoji ?? '🍽️';
 
 const DEMO_PLANS: Plan[] = [
-  { id: 'plan-starter', nama: 'Starter', deskripsi: 'Kasir, dapur bersuara, laporan bos, kasbon digital', harga_bulan: 49000, harga_tahun: 490000, max_perangkat: 2, fitur: {}, urutan: 1 },
-  { id: 'plan-pro', nama: 'Pro', deskripsi: 'Semua Starter + QR Meja + stok & HPP otomatis', harga_bulan: 99000, harga_tahun: 990000, max_perangkat: 10, fitur: {}, urutan: 2 },
-  { id: 'plan-cabang', nama: 'Cabang', deskripsi: 'Banyak cabang dalam satu jaringan', harga_bulan: 249000, harga_tahun: 2490000, max_perangkat: null, fitur: {}, urutan: 3 },
+  { id: 'plan-starter', nama: 'Starter', deskripsi: 'Menu QR, kasir, dapur bersuara, laporan bos & kasbon pelanggan — untuk 1 warung.', harga_bulan: 49000, harga_tahun: 490000, max_perangkat: 2, fitur: { kasir: true, dapur: true, bos: true, qr_meja: true, laporan_wa: true, kasbon: true, inventori: false, stok_hpp: false, sdm_payroll: false, crm: false, erp_pembelian: false, multi_cabang: false, konsolidasi: false, transfer_stok: false, maks_tim: 3, prioritas_support: false }, urutan: 1 },
+  { id: 'plan-pro', nama: 'Pro', deskripsi: 'Semua Starter + inventori & HPP/resep, SDM & gaji, CRM pelanggan, pembelian & hutang supplier.', harga_bulan: 99000, harga_tahun: 990000, max_perangkat: 10, fitur: { kasir: true, dapur: true, bos: true, qr_meja: true, laporan_wa: true, kasbon: true, inventori: true, stok_hpp: true, sdm_payroll: true, crm: true, erp_pembelian: true, multi_cabang: false, konsolidasi: false, transfer_stok: false, maks_tim: 15, prioritas_support: false }, urutan: 2 },
+  { id: 'plan-cabang', nama: 'Cabang', deskripsi: 'Semua Pro + banyak cabang, laporan konsolidasi, transfer stok antar-cabang, support prioritas.', harga_bulan: 249000, harga_tahun: 2490000, max_perangkat: null, fitur: { kasir: true, dapur: true, bos: true, qr_meja: true, laporan_wa: true, kasbon: true, inventori: true, stok_hpp: true, sdm_payroll: true, crm: true, erp_pembelian: true, multi_cabang: true, konsolidasi: true, transfer_stok: true, maks_tim: 9999, prioritas_support: true }, urutan: 3 },
 ];
 
 const slugify = (text: string) =>

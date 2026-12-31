@@ -459,6 +459,33 @@ export function useWarungData() {
     flash(`Menu “${payload.nama}” ditambahkan.`);
   }
 
+  async function getOrderStatus(kode: string): Promise<Record<string, unknown> | null> {
+    const code = kode.trim().toUpperCase();
+    if (!code) return null;
+    if (supabase && warungId) {
+      const { data, error } = await supabase.rpc('get_order_status', {
+        p_warung_id: warungId,
+        p_kode: code,
+      });
+      if (error) {
+        flash(`Gagal melacak pesanan: ${error.message}`);
+        return null;
+      }
+      return (data as Record<string, unknown> | null) ?? null;
+    }
+    const found = orders.find((o) => o.kode_antrean.toUpperCase() === code);
+    if (!found) return null;
+    return {
+      kode_antrean: found.kode_antrean,
+      status: found.status,
+      no_meja: found.no_meja,
+      tipe: found.tipe,
+      total: found.total,
+      created_at: found.created_at,
+      items: found.items.map((i) => ({ nama: i.nama_snapshot, qty: i.qty })),
+    };
+  }
+
   async function reload() {
     if (warungId) await loadAll(warungId);
   }
@@ -487,6 +514,7 @@ export function useWarungData() {
     settleOrder,
     toggleMenu,
     addMenu,
+    getOrderStatus,
     reload,
   };
 }

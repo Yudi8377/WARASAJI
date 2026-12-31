@@ -48,6 +48,14 @@ export async function resolveUserContext(): Promise<UserContext> {
     return { warungId: await firstWarungId(), peran: 'platform_admin' };
   }
   if (profile?.warung_id) return { warungId: profile.warung_id, peran: profile.peran };
+  // Klaim undangan anggota: profil dibuat pemilik lebih dulu dengan email ini.
+  if (user.email) {
+    const { data: claimed } = await supabase.rpc('claim_member_profile');
+    const row = (Array.isArray(claimed) ? claimed[0] : claimed) as
+      | { warung_id?: string; peran?: string }
+      | null;
+    if (row?.warung_id) return { warungId: row.warung_id, peran: row.peran ?? null };
+  }
   return { warungId: null, peran: profile?.peran ?? null };
 }
 

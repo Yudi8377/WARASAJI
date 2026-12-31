@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useWarungData } from '../lib/useWarungData';
 import { supabase } from '../lib/supabase';
 import LoginGate from './LoginGate';
@@ -53,28 +53,59 @@ export default function AdminApp() {
 
   const planById = useMemo(() => new Map(d.plans.map((p) => [p.id, p])), [d.plans]);
 
+  const [recentOrders, setRecentOrders] = useState<Map<string, number>>(new Map());
+  const [ordersLoaded, setOrdersLoaded] = useState(false);
+
+  useEffect(() => {
+    if (!supabase || d.peran !== 'platform_admin') return;
+    let alive = true;
+    const since = new Date(Date.now() - 7 * 86400000).toISOString();
+    supabase
+      .from('orders')
+      .select('warung_id')
+      .gte('created_at', since)
+      .then(({ data }) => {
+        if (!alive) return;
+        const m = new Map<string, number>();
+        (data ?? []).forEach((r) => m.set(r.warung_id as string, (m.get(r.warung_id as string) ?? 0) + 1));
+        setRecentOrders(m);
+        setOrdersLoaded(true);
+      });
+    return () => { alive = false; };
+  }, [d.peran]);
+
+  function effStatus(s?: Subscription): string {
+    if (!s) return 'tanpa langganan';
+    const end = endOf(s);
+    if (end && (s.status === 'aktif' || s.status === 'trial') && +new Date(end) < Date.now()) return 'jatuh_tempo';
+    return s.status;
+  }
+
   const stats = useMemo(() => {
     let aktif = 0;
     let trial = 0;
     let mrr = 0;
     let expiring = 0;
     const now = Date.now();
+    let churn = 0;
     for (const t of displayTenants) {
       const s = latestSub.get(t.id);
       if (!s) continue;
-      if (s.status === 'aktif') {
+      const eff = effStatus(s);
+      if (eff === 'aktif') {
         aktif += 1;
         mrr += planById.get(s.plan_id ?? '')?.harga_bulan ?? 0;
       }
-      if (s.status === 'trial') trial += 1;
+      if (eff === 'trial') trial += 1;
       const end = endOf(s);
-      if (end && (s.status === 'aktif' || s.status === 'trial')) {
+      if (end && (eff === 'aktif' || eff === 'trial')) {
         const diff = +new Date(end) - now;
         if (diff >= 0 && diff <= 7 * 86400000) expiring += 1;
       }
+      if (ordersLoaded && (recentOrders.get(t.id) ?? 0) === 0) churn += 1;
     }
-    return { total: displayTenants.length, aktif, trial, mrr, expiring };
-  }, [displayTenants, latestSub, planById]);
+    return { total: displayTenants.length, aktif, trial, mrr, expiring, churn };
+  }, [displayTenants, latestSub, planById, recentOrders, ordersLoaded]);
 
   /* ------------------------------ guard ------------------------------ */
   if (supabase && d.authChecked && !d.sessionUser) {
@@ -226,6 +257,7 @@ export default function AdminApp() {
         <div className="adm-stat"><b>{stats.trial}</b><span>Trial berjalan</span></div>
         <div className="adm-stat"><b>{formatRupiah(stats.mrr)}</b><span>MRR (estimasi)</span></div>
         <div className="adm-stat"><b>{stats.expiring}</b><span>Berakhir ≤ 7 hari</span></div>
+        <div className="adm-stat"><b>{stats.churn}</b><span>⚠️ Berisiko churn (0 transaksi 7 hari)</span></div>
       </section>
 
       <section className="adm-card">
@@ -255,7 +287,19 @@ export default function AdminApp() {
                     </td>
                     <td>{plan ? `${plan.nama} • ${formatRupiah(plan.harga_bulan)}/bln` : sub ? '—' : 'Belum ada paket'}</td>
                     <td>
-                      {sub ? <span className={`adm-chip ${sub.status}`}>{sub.status.replace('_', ' ')}</span> : <span className="adm-chip">tanpa langganan</span>}
+                      {sub ? (
+                        <>
+                          <span className={`adm-chip ${effStatus(sub)}`}>{effStatus(sub).replace('_', ' ')}</span>
+                          {ordersLoaded && (recentOrders.get(t.id) ?? 0) === 0 && (
+                            <>
+                              <br />
+                              <span className="adm-chip churn">⚠️ 0 transaksi 7 hari</span>
+                            </>
+                          )}
+                        </>
+                      ) : (
+                        <span className="adm-chip">tanpa langganan</span>
+                      )}
                     </td>
                     <td>{fmtDate(endOf(sub))}</td>
                     <td>{t.is_active ? <span className="adm-chip aktif">aktif</span> : <span className="adm-chip nonaktif">nonaktif</span>}</td>

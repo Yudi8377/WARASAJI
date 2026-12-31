@@ -34,6 +34,9 @@ export default function KasirApp() {
   const [payMethod, setPayMethod] = useState('tunai');
   const [tendered, setTendered] = useState('');
   const [busy, setBusy] = useState(false);
+  const [bosWa, setBosWa] = useState(() => {
+    try { return localStorage.getItem('warasaji_bos_wa') ?? ''; } catch { return ''; }
+  });
 
   const visibleMenus = useMemo(
     () => d.menus.filter((m) => activeCat === 'all' || m.kategori_id === activeCat).slice().sort((a, b) => a.urutan - b.urutan),
@@ -45,6 +48,69 @@ export default function KasirApp() {
     [d.orders],
   );
   const tenderedNum = tendered ? Number(tendered) : null;
+
+  const report = useMemo(() => {
+    const today = new Date(d.nowMs).toDateString();
+    const ordersToday = d.orders.filter((o) => new Date(o.created_at).toDateString() === today);
+    const paysToday = d.payments.filter((p) =>
+      p.created_at
+        ? new Date(p.created_at).toDateString() === today
+        : ordersToday.some((o) => o.id === p.order_id),
+    );
+    const omzet = paysToday.reduce((sum, p) => sum + p.nominal, 0);
+    const byMethod = new Map<string, number>();
+    paysToday.forEach((p) => byMethod.set(p.metode, (byMethod.get(p.metode) ?? 0) + p.nominal));
+    const itemMap = new Map<string, number>();
+    ordersToday.forEach((o) =>
+      o.items.forEach((it) => itemMap.set(it.nama_snapshot, (itemMap.get(it.nama_snapshot) ?? 0) + it.qty)),
+    );
+    const topItems = [...itemMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+    return {
+      omzet,
+      count: paysToday.length,
+      ordersToday: ordersToday.length,
+      breakdown:
+        [...byMethod.entries()].map(([m, v]) => `${m}: ${formatRupiah(v)}`).join(' • ') || 'belum ada pembayaran',
+      top: topItems[0] ? `${topItems[0][0]} ×${topItems[0][1]}` : '—',
+      topItems,
+    };
+  }, [d.orders, d.payments, d.nowMs]);
+
+  function buildReportText(): string {
+    const tgl = new Date(d.nowMs).toLocaleDateString('id-ID', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+    return [
+      '📊 *LAPORAN TUTUP BUKU WARASAJI*',
+      d.warungName,
+      tgl,
+      `Omzet hari ini: *${formatRupiah(report.omzet)}*`,
+      `Transaksi lunas: ${report.count} • Pesanan masuk: ${report.ordersToday}`,
+      `Pembayaran: ${report.breakdown}`,
+      report.topItems.length
+        ? `Terlaris: ${report.topItems.map(([n, q]) => `${n} ×${q}`).join(', ')}`
+        : 'Terlaris: —',
+      '— dari WARASAJI (Klik di Kasir • Bunyi di Dapur • Omzet Terpantau)',
+    ].join('\n');
+  }
+
+  function handleSendWa() {
+    const digits = bosWa.replace(/\D/g, '');
+    const num = digits.startsWith('62') ? digits : digits.startsWith('0') ? `62${digits.slice(1)}` : digits;
+    if (!num) return;
+    try { localStorage.setItem('warasaji_bos_wa', bosWa); } catch { /* abaikan */ }
+    window.open(`https://wa.me/${num}?text=${encodeURIComponent(buildReportText())}`, '_blank');
+  }
+
+  function handleCopyReport() {
+    navigator.clipboard
+      ?.writeText(buildReportText())
+      .then(() => d.flash('📋 Laporan disalin — tempel ke WhatsApp.'))
+      .catch(() => undefined);
+  }
 
   const needLogin = !!supabase && d.authChecked && !d.sessionUser;
   if (needLogin) return <LoginGate title="Kasir WARASAJI" subtitle="Masuk sebagai kasir warung Anda" />;
@@ -222,6 +288,27 @@ export default function KasirApp() {
               ))}
             </div>
           )}
+        </section>
+
+        <section className="kas-panel kas-orders">
+          <h2>📊 Tutup Buku Hari Ini</h2>
+          <div className="kas-report-stats">
+            <div><b>{formatRupiah(report.omzet)}</b><span>Omzet hari ini</span></div>
+            <div><b>{report.count}</b><span>Transaksi lunas</span></div>
+            <div><b>{report.ordersToday}</b><span>Pesanan masuk</span></div>
+            <div><b>{report.top}</b><span>Menu terlaris</span></div>
+          </div>
+          <p className="kas-report-text">{`Pembayaran: ${report.breakdown}`}</p>
+          <label>
+            Nomor WhatsApp bos
+            <input value={bosWa} onChange={(e) => setBosWa(e.target.value)} placeholder="08xxxxxxxxxx" inputMode="tel" />
+          </label>
+          <button className="btn-primary wide" disabled={!bosWa.trim()} onClick={handleSendWa}>
+            📲 Kirim Laporan via WhatsApp
+          </button>
+          <button className="btn-secondary wide" style={{ marginTop: 10 }} onClick={handleCopyReport}>
+            Salin Laporan
+          </button>
         </section>
       </div>
 

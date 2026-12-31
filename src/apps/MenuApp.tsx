@@ -14,6 +14,30 @@ function initialMeja(): string {
 }
 
 
+interface MemberRow {
+  id: string;
+  nama: string;
+  email: string | null;
+  peran: string;
+  auth_id: string | null;
+}
+
+interface TrackedOrder {
+  status: string;
+  no_meja: string | null;
+  tipe: string;
+  total: number;
+  items: { nama: string; qty: number }[];
+}
+
+const TRACK_LABEL: Record<string, string> = {
+  baru: '🔔 Diterima dapur — sedang diantre',
+  dimasak: '👨‍🍳 Sedang dimasak',
+  siap: '✅ Siap! Silakan diambil',
+  selesai: 'Selesai — selamat menikmati',
+  batal: 'Dibatalkan',
+};
+
 function QrImg({ url, className }: { url: string; className?: string }) {
   const [src, setSrc] = useState<string>('');
   useEffect(() => {
@@ -59,6 +83,13 @@ export default function MenuApp() {
   const [qrCount, setQrCount] = useState(8);
   const [qrGenerated, setQrGenerated] = useState(false);
   const [bookGenerated, setBookGenerated] = useState(false);
+  const [memberForm, setMemberForm] = useState({ nama: '', email: '', peran: 'kasir' });
+  const [members, setMembers] = useState<MemberRow[]>([]);
+  const [trackKode, setTrackKode] = useState(() => {
+    try { return localStorage.getItem('warasaji_last_kode') ?? ''; } catch { return ''; }
+  });
+  const [trackActiveCode, setTrackActiveCode] = useState<string | null>(null);
+  const [tracked, setTracked] = useState<TrackedOrder | null>(null);
   const [newMenu, setNewMenu] = useState({ nama: '', harga: '', kategori_id: '', emoji: '🍽️' });
 
   const categoriesById = useMemo(() => new Map(d.categories.map((c) => [c.id, c])), [d.categories]);
@@ -103,6 +134,10 @@ export default function MenuApp() {
       setSuksesKode(kode);
       setCart({});
       setCatatan('');
+      try { localStorage.setItem('warasaji_last_kode', kode); } catch { /* abaikan */ }
+      setTrackKode(kode);
+      setTrackActiveCode(kode);
+      void loadTrackSilent(kode);
     }
   }
 
@@ -118,6 +153,66 @@ export default function MenuApp() {
     });
     setNewMenu({ nama: '', harga: '', kategori_id: '', emoji: '🍽️' });
   }
+
+  async function loadMembers() {
+    if (!supabase || !d.warungId) return;
+    const { data } = await supabase
+      .from('profiles')
+      .select('id, nama, email, peran, auth_id')
+      .eq('warung_id', d.warungId);
+    if (data) setMembers(data as MemberRow[]);
+  }
+
+  useEffect(() => {
+    if (manage && supabase) void loadMembers();
+  }, [manage, d.warungId]);
+
+  async function handleInvite(e: React.FormEvent) {
+    e.preventDefault();
+    if (!supabase || !d.warungId) return;
+    const email = memberForm.email.trim().toLowerCase();
+    if (!email) return;
+    const { error } = await supabase.from('profiles').insert({
+      warung_id: d.warungId,
+      nama: memberForm.nama.trim() || 'Anggota',
+      email,
+      peran: memberForm.peran,
+    });
+    if (error) {
+      d.flash(`Gagal mengundang: ${error.message}`);
+      return;
+    }
+    d.flash(`✅ Undangan untuk ${email} dibuat. Orang tersebut daftar di Aplikasi Lengkap (/app) dengan email ini, lalu masuk — profilnya otomatis tertaut.`);
+    setMemberForm({ nama: '', email: '', peran: 'kasir' });
+    void loadMembers();
+  }
+
+  async function deleteMember(id: string) {
+    if (!supabase) return;
+    await supabase.from('profiles').delete().eq('id', id);
+    void loadMembers();
+  }
+
+  async function loadTrackSilent(code: string) {
+    const r = await d.getOrderStatus(code);
+    if (r) setTracked(r as unknown as TrackedOrder);
+  }
+
+  async function loadTrack(code: string) {
+    const r = await d.getOrderStatus(code);
+    if (!r) {
+      setTracked(null);
+      d.flash('Kode antrean tidak ditemukan. Periksa lagi ya.');
+      return;
+    }
+    setTracked(r as unknown as TrackedOrder);
+  }
+
+  useEffect(() => {
+    if (!trackActiveCode) return;
+    const t = window.setInterval(() => { void loadTrackSilent(trackActiveCode); }, 5000);
+    return () => window.clearInterval(t);
+  }, [trackActiveCode]);
 
   const canManage = !supabase || !!d.sessionUser;
 
@@ -224,6 +319,49 @@ export default function MenuApp() {
             </label>
             <button className="btn-primary" type="submit">+ Tambah Menu</button>
           </form>
+          {supabase && (
+            <div className="book-controls">
+              <h3>👥 Tim Warung (Undang Anggota)</h3>
+              <p className="mnu-admin-note">
+                Undang kasir/dapur dengan email mereka. Orang tersebut <strong>daftar akun di Aplikasi Lengkap (<a href="/app">/app</a>)</strong> memakai
+                email yang sama, lalu masuk — profilnya otomatis tertaut ke warung ini dan langsung bisa membuka Kasir/Dapur.
+              </p>
+              <div className="mnu-admin-list">
+                {members.map((mb) => (
+                  <div key={mb.id} className="mnu-admin-row">
+                    <span className="mnu-admin-emoji">👤</span>
+                    <span className="mnu-admin-name">
+                      {mb.nama} · {mb.peran}
+                      <small>{mb.email ?? 'tanpa email'} • {mb.auth_id ? 'Tertaut ✓' : 'Undangan (belum masuk)'}</small>
+                    </span>
+                    {!mb.auth_id && (
+                      <button className="btn-secondary off" onClick={() => void deleteMember(mb.id)}>Cabut</button>
+                    )}
+                  </div>
+                ))}
+                {members.length === 0 && <p className="mnu-admin-note">Belum ada anggota tim.</p>}
+              </div>
+              <form className="mnu-add-form" onSubmit={(e) => void handleInvite(e)}>
+                <label>
+                  Nama anggota
+                  <input value={memberForm.nama} onChange={(e) => setMemberForm({ ...memberForm, nama: e.target.value })} placeholder="mis. Sari" />
+                </label>
+                <label>
+                  Email
+                  <input type="email" required value={memberForm.email} onChange={(e) => setMemberForm({ ...memberForm, email: e.target.value })} placeholder="email@anggota.id" />
+                </label>
+                <label>
+                  Peran
+                  <select value={memberForm.peran} onChange={(e) => setMemberForm({ ...memberForm, peran: e.target.value })}>
+                    <option value="kasir">Kasir</option>
+                    <option value="dapur">Dapur</option>
+                    <option value="owner">Owner</option>
+                  </select>
+                </label>
+                <button className="btn-primary" type="submit">+ Undang Anggota</button>
+              </form>
+            </div>
+          )}
           <div className="qr-controls">
             <h3>🖨️ Cetak QR Meja</h3>
             <p className="mnu-admin-note">
@@ -337,6 +475,47 @@ export default function MenuApp() {
             })}
             {visibleMenus.length === 0 && <p className="mnu-empty">Belum ada menu pada kategori ini.</p>}
           </main>
+
+          <section className="mnu-track">
+            <h3>🔎 Lacak Pesanan Saya</h3>
+            <div className="mnu-track-row">
+              <input
+                value={trackKode}
+                onChange={(e) => setTrackKode(e.target.value)}
+                placeholder="Kode antrean, mis. A-001"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    setTrackActiveCode(trackKode.trim().toUpperCase() || null);
+                    void loadTrack(trackKode);
+                  }
+                }}
+              />
+              <button
+                className="btn-primary"
+                onClick={() => {
+                  setTrackActiveCode(trackKode.trim().toUpperCase() || null);
+                  void loadTrack(trackKode);
+                }}
+              >
+                Lacak
+              </button>
+            </div>
+            {tracked && (
+              <div className="mnu-track-result">
+                <span className={`adm-chip ${tracked.status}`}>{TRACK_LABEL[tracked.status] ?? tracked.status}</span>
+                <p>
+                  <strong>{trackActiveCode ?? trackKode.toUpperCase()}</strong> •{' '}
+                  {tracked.tipe === 'takeaway' ? 'Bawa Pulang' : `Meja ${tracked.no_meja ?? '—'}`} • {formatRupiah(tracked.total)}
+                </p>
+                <ul>
+                  {tracked.items.map((it, i) => (
+                    <li key={i}>{it.qty}× {it.nama}</li>
+                  ))}
+                </ul>
+                <p className="mnu-admin-note">Status diperbarui otomatis setiap 5 detik.</p>
+              </div>
+            )}
+          </section>
 
           {cartCount > 0 && (
             <div className="mnu-cartbar">

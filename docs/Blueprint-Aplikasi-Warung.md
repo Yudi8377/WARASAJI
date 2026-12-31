@@ -1,6 +1,6 @@
 # Blueprint Aplikasi Warung — Konsep, Nama & Rancangan Sistem
 
-> **Versi:** 1.8 — Skenario 1 HP pemilik + Buku Menu cetak ber-QR • clearance merek pending
+> **Versi:** 2.1 — Perbaikan 404 deep-link di Vercel (salinan index.html per rute) • clearance merek pending
 > **Tanggal:** 31 Desember 2026  
 > **Status:** Menunggu repo & proyek Supabase dari pemilik warung untuk tahap pengembangan
 
@@ -433,3 +433,35 @@ Presentasi visual konsep ini: `WARASAJI-Konsep-Presentasi.html`.
 - **Tanpa QR pun jalan:** pelanggan tanpa HP/pesan lisan diinput pemilik lewat Kasir dengan nomor meja yang sama.
 - **Fitur baru — Cetak Buku Menu** (`/menu` → Kelola Menu → 📖 Cetak Buku Menu): sampul logo + QR warung, satu halaman per kategori (emoji, nama, deskripsi, harga, penanda HABIS), halaman belakang QR + instruksi. Harga cetak bisa basi — menu digital adalah sumber kebenaran; cetak ulang bila harga berubah. Rekomendasi fisik: tent card QR per meja (wajib) + buku cetak sebagai katalog (1 buku bisa dibagi, nomor meja diinput pelanggan).
 - **Batasan jujur:** butuh internet di kedua sisi (sarankan WiFi warung), pembayaran tetap di kasir/QRIS statis (QRIS dinamis = gateway, fase lanjut), notifikasi saat HP pemilik terkunci (push/WA) = fase lanjut.
+
+
+---
+
+## Adendum 9 — Tim Warung, Pelacakan Pelanggan & Tutup Buku WA (31 Desember 2026)
+
+- **Migrasi (5) `0005_tim_dan_lacak.sql` diterapkan:** kolom `profiles.email`; pemilik dapat membuat profil undangan (`auth_id` null) untuk warungnya dan mencabut undangan yang belum tertaut; RPC `claim_member_profile` menautkan profil secara otomatis saat orang yang diundang login dengan email yang sama (dipanggil dari `resolveUserContext`); RPC `get_order_status` (anon boleh) mengembalikan status satu pesanan hanya berbekal kode antrean.
+- **Undang Anggota** di `/menu` → Kelola Menu: formulir nama/email/peran (kasir/dapur/owner), daftar anggota dengan status “Undangan/Tertaut ✓”, cabut undangan. Calon anggota cukup daftar di `/app` dengan email tersebut.
+- **Lacak Pesanan Saya** di `/menu`: pelanggan memasukkan kode antrean (tersimpan otomatis di browser setelah memesan), status ditampilkan berlabel (diterima/dimasak/siap/selesai) dan diperbarui tiap 5 detik — tanpa membuka data pesanan lain.
+- **Tutup Buku Hari Ini** di `/kasir`: omzet, transaksi, pesanan masuk, menu terlaris, rincian per metode; tombol **Kirim Laporan via WhatsApp** membuka `wa.me` dengan teks laporan siap kirim (nomor bos tersimpan lokal) + tombol Salin Laporan. Tidak butuh gateway WA.
+- **Tahap berikutnya:** notifikasi push/WA saat pesanan masuk untuk HP pemilik terkunci (butuh layanan), QRIS dinamis via payment gateway (butuh kredensial), deteksi dini churn di Dashboard Admin, packaging Android (Capacitor).
+
+
+---
+
+## Adendum 10 — Go-Live (31 Desember 2026)
+
+- **Dashboard Admin diperkuat:** status langganan efektif dihitung otomatis (`jatuh_tempo` bila periode/trial berakhir meski status DB masih aktif/trial — MRR tidak lagi menghitungnya), dan **deteksi churn**: warung dengan 0 transaksi 7 hari terakhir ditandai ⚠️ pada tabel tenant + kartu statistik khusus.
+- **PWA:** `manifest.webmanifest` (ikon 192/512 logo resmi, theme #2b2650) + apple-touch-icon — WARASAJI bisa ditambah ke Home Screen HP dan tampil sebagai aplikasi mandiri.
+- **Paket deploy:** `WARASAJI-live.zip` berisi build produksi siap unggah ke hosting statis mana pun (termasuk `_redirects` untuk Netlify dan `vercel.json` untuk Vercel), terhubung ke Supabase WARASAJI. Panduan lengkap di `DEPLOY.md` repo (env `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` menempel saat build; checklist pasca-live termasuk cetak ulang QR dari domain produksi).
+- **Uji live end-to-end 31 Des 2026:** sebagai pelanggan anonim — baca menu, pesan via RPC (A-002, total dihitung server Rp30.000), lacak status “baru” via RPC — semua berhasil HTTP 200; data uji dibersihkan. Keenam rute aplikasi + manifest + ikon terverifikasi 200 pada server produksi lokal.
+- **Sisa tahap komersial (butuh keputusan/kredensial pemilik):** domain produksi + hosting sungguhan, akun payment gateway untuk QRIS dinamis, layanan notifikasi WA/push, clearance merek DJKI kelas 9/35/42/43 sebelum rilis publik luas, packaging Android (Capacitor) bila dibutuhkan.
+
+
+---
+
+## Adendum 11 — Perbaikan 404 Deep-Link di Vercel (31 Desember 2026)
+
+- **Gejala:** di `warasaji.vercel.app`, hub `/` terbuka tetapi `/app` (dan rute dalam lain) mengembalikan **404**.
+- **Penyebab:** zip live awal tidak menyertakan `vercel.json`, dan Vercel tanpa rewrite tidak punya fallback SPA — deep-link tidak menemukan berkas.
+- **Perbaikan permanen:** `scripts/spa-routes.mjs` berjalan otomatis setelah `vite build` (`npm run build`) dan menyalin `dist/index.html` ke `dist/{menu,kasir,dapur,admin,app}/index.html`. Setiap rute kini berkas nyata sehingga bekerja di hosting statis mana pun tanpa konfigurasi server. `vercel.json` juga kini ikut di root `WARASAJI-live.zip` sebagai lapisan tambahan. Terverifikasi dengan server statis polos (tanpa rewrite): semua rute 200.
+- **Tindak lanjut deploy:** unggah ulang `WARASAJI-live.zip` terbaru ke Vercel (atau timpa isi repo GitHub dengan `WARASAJI.zip` terbaru agar Vercel rebuild otomatis).

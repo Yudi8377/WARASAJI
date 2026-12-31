@@ -103,3 +103,7 @@ PWA siap Capacitor untuk Android.
 | `/dapur` | Dapur | juru masak (login anggota) |
 | `/admin` | Dashboard Admin Platform | super-admin |
 | `/app` | Aplikasi lengkap 4-tab + MenuSnap | semua peran |
+
+## 🚀 Go-Live / Deploy
+
+Lihat **[DEPLOY.md](DEPLOY.md)** — paket `WARASAJI-live.zip` (build siap unggah ke Netlify/Vercel/hosting statis mana pun) beserta checklist pasca-deploy.

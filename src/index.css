@@ -606,3 +606,21 @@ input:focus, select:focus { outline: 2px solid var(--gold); border-color: var(--
   .book-page:last-child { page-break-after: auto; }
   .qr-sheet + .book-sheet { page-break-before: always; }
 }
+
+/* ---------- Lacak pesanan, tim, tutup buku ---------- */
+.kas-report-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.kas-report-stats div { background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.kas-report-stats b { display: block; color: var(--indigo); font-size: 1.05rem; }
+.kas-report-stats span { color: #8a8172; font-weight: 700; font-size: .8rem; }
+.kas-report-text { white-space: pre-line; line-height: 1.6; color: #4c463c; margin: 0 0 12px; }
+.mnu-track { background: var(--card); border: 2px solid var(--line); border-radius: 20px; padding: 18px; margin-top: 18px; box-shadow: var(--shadow); }
+.mnu-track h3 { margin: 0 0 10px; color: var(--indigo); }
+.mnu-track-row { display: flex; gap: 8px; }
+.mnu-track-row input { flex: 1; text-transform: uppercase; min-width: 0; }
+.mnu-track-result { margin-top: 12px; background: #fff; border: 1.5px solid var(--line); border-radius: 14px; padding: 14px; }
+.mnu-track-result ul { margin: 8px 0 0; padding-left: 18px; }
+.adm-chip.baru { background: #dd9426; }
+.adm-chip.dimasak { background: #bf5a39; }
+.adm-chip.siap { background: #4f7c38; }
+.adm-chip.selesai { background: #5c564c; }
+.adm-chip.churn { background: #b3352c; }

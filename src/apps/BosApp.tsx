@@ -1,15 +1,36 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useWarungData } from '../lib/useWarungData';
 import { supabase } from '../lib/supabase';
-import LoginGate from './LoginGate';
+import LoginGate, { RoleGate } from './LoginGate';
+import { bolehApp } from '../lib/akses';
 import { formatRupiah, type Payment } from '../lib/data';
 
 const fmtShort = (v: number) => (v >= 1000 ? `Rp${Math.round(v / 1000)}rb` : formatRupiah(v));
 const MEDALS = ['🥇', '🥈', '🥉', '4.', '5.'];
 
 /** Laporan Bos — halaman khusus pemilik: omzet, grafik 7 hari, terlaris, transaksi terakhir. */
+interface SrvLaporan {
+  hari_ini: { omzet: number; transaksi: number };
+  periode: { omzet: number; transaksi: number; rata_rata: number };
+  harian: { tanggal: string; omzet: number; transaksi: number }[];
+  top_menu: { nama: string; qty: number; omzet: number }[];
+}
+
 export default function BosApp() {
   const d = useWarungData();
+  const [srv, setSrv] = useState<SrvLaporan | null>(null);
+
+  // Agregasi server (migrasi 0010): akurat untuk warung ramai, bukan 100 pesanan terakhir.
+  useEffect(() => {
+    if (!supabase || !d.warungId) return;
+    let alive = true;
+    void supabase
+      .rpc('laporan_bos', { p_warung: d.warungId, p_hari: 7 })
+      .then(({ data, error }) => {
+        if (alive && !error && data) setSrv(data as unknown as SrvLaporan);
+      });
+    return () => { alive = false; };
+  }, [d.warungId, d.orders.length, d.payments.length]);
 
   function payDayKey(p: Payment): string {
     if (p.created_at) return new Date(p.created_at).toDateString();
@@ -39,18 +60,33 @@ export default function BosApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d.payments, d.orders]);
 
-  const maxDay = Math.max(1, ...days.map((x) => x.value));
+    const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+  const daysTampil = srv
+    ? srv.harian.map((h) => ({
+        key: h.tanggal,
+        label: new Date(`${h.tanggal}T00:00:00`).toLocaleDateString('id-ID', { weekday: 'short' }),
+        value: Number(h.omzet),
+        today: h.tanggal === todayIso,
+      }))
+    : days;
+const maxDay = Math.max(1, ...daysTampil.map((x) => x.value));
   const todayKey = new Date(d.nowMs).toDateString();
   const todayPays = d.payments.filter((p) => payDayKey(p) === todayKey);
-  const todayOmzet = todayPays.reduce((s, p) => s + p.nominal, 0);
-  const sum7 = days.reduce((s, x) => s + x.value, 0);
-  const avgTicket = todayPays.length ? Math.round(todayOmzet / todayPays.length) : 0;
+  const todayOmzet = srv ? Number(srv.hari_ini.omzet) : todayPays.reduce((s, p) => s + p.nominal, 0);
+  const transaksiHariIni = srv ? Number(srv.hari_ini.transaksi) : todayPays.length;
+  const sum7 = srv ? Number(srv.periode.omzet) : days.reduce((s, x) => s + x.value, 0);
+  const avgTicket = srv
+    ? Number(srv.periode.rata_rata)
+    : todayPays.length
+      ? Math.round(todayOmzet / todayPays.length)
+      : 0;
 
   const topMenus = useMemo(() => {
+    if (srv) return srv.top_menu.map((t) => [t.nama, Number(t.qty)]) as [string, number][];
     const m = new Map<string, number>();
     d.orders.forEach((o) => o.items.forEach((it) => m.set(it.nama_snapshot, (m.get(it.nama_snapshot) ?? 0) + it.qty)));
     return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
-  }, [d.orders]);
+  }, [d.orders, srv]);
 
   const orderById = useMemo(() => new Map(d.orders.map((o) => [o.id, o])), [d.orders]);
   const hasDates = d.payments.some((p) => !!p.created_at);
@@ -65,7 +101,7 @@ export default function BosApp() {
       `📊 Laporan Bos — ${d.warungName}`,
       `Omzet hari ini: ${formatRupiah(todayOmzet)}`,
       `Omzet 7 hari: ${formatRupiah(sum7)}`,
-      `Transaksi hari ini: ${todayPays.length}`,
+      `Transaksi hari ini: ${transaksiHariIni}`,
       topMenus[0] ? `Terlaris: ${topMenus[0][0]} ×${topMenus[0][1]}` : 'Terlaris: —',
     ].join('\n');
     navigator.clipboard
@@ -76,6 +112,10 @@ export default function BosApp() {
 
   if (supabase && d.authChecked && !d.sessionUser) {
     return <LoginGate title="Bos WARASAJI" subtitle="Masuk sebagai pemilik warung" />;
+  }
+
+  if (supabase && d.authChecked && d.sessionUser && !bolehApp(d.peran, 'bos')) {
+    return <RoleGate peran={d.peran} aplikasi="Laporan Bos" />;
   }
 
   if (supabase && d.authChecked && d.sessionUser && !d.warungId) {
@@ -117,19 +157,19 @@ export default function BosApp() {
 
       <section className="adm-stats">
         <div className="adm-stat"><b>{formatRupiah(todayOmzet)}</b><span>Omzet hari ini</span></div>
-        <div className="adm-stat"><b>{todayPays.length}</b><span>Transaksi hari ini</span></div>
+        <div className="adm-stat"><b>{transaksiHariIni}</b><span>Transaksi hari ini</span></div>
         <div className="adm-stat"><b>{formatRupiah(sum7)}</b><span>Omzet 7 hari terakhir</span></div>
         <div className="adm-stat"><b>{formatRupiah(avgTicket)}</b><span>Rata-rata per transaksi</span></div>
         <div className="adm-stat">
           <b style={{ fontSize: '1.05rem' }}>{topMenus[0] ? `${topMenus[0][0]} ×${topMenus[0][1]}` : '—'}</b>
-          <span>Menu terlaris (100 pesanan terakhir)</span>
+          <span>{srv ? 'Menu terlaris 7 hari (server)' : 'Menu terlaris (100 pesanan terakhir)'}</span>
         </div>
       </section>
 
       <section className="adm-card">
         <h2 className="adm-h2">Omzet 7 Hari Terakhir</h2>
         <div className="bos-chart">
-          {days.map((x) => (
+          {daysTampil.map((x) => (
             <div key={x.key} className={`bos-bar ${x.today ? 'today' : ''}`} title={`${x.label}: ${formatRupiah(x.value)}`}>
               <span className="bos-bar-value">{x.value > 0 ? fmtShort(x.value) : ''}</span>
               <div className="bos-bar-fill" style={{ height: `${Math.max(4, Math.round((x.value / maxDay) * 140))}px` }} />

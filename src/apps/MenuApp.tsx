@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useWarungData } from '../lib/useWarungData';
 import { supabase } from '../lib/supabase';
+import { bolehApp } from '../lib/akses';
 import { formatRupiah, type MenuItem } from '../lib/data';
 import QRCode from 'qrcode';
 
@@ -260,7 +261,7 @@ export default function MenuApp() {
     return () => window.clearInterval(t);
   }, [trackActiveCode]);
 
-  const canManage = !supabase || !!d.sessionUser;
+  const canManage = !supabase || bolehApp(d.peran, 'bos');
 
   const qrUrlFor = (n: number) =>
     `${window.location.origin}${import.meta.env.BASE_URL}menu?warung=${encodeURIComponent(d.warungSlug ?? d.warungId ?? '')}&meja=${n}`;
@@ -307,6 +308,12 @@ export default function MenuApp() {
       </header>
 
       {d.notice && <div className="notice-bar">{d.notice}</div>}
+      {d.antreanOffline > 0 && (
+        <div className="notice-bar">
+          📴 {d.antreanOffline} pesanan tersimpan offline — akan terkirim otomatis saat sinyal kembali.{' '}
+          <button className="btn-secondary" onClick={() => void d.flushAntrean()}>Kirim sekarang</button>
+        </div>
+      )}
 
       {suksesKode && (
         <section className="mnu-success">

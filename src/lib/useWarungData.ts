@@ -42,6 +42,28 @@ const uid = () =>
  *   (halaman publik Menu) memakai warung dari ?warung=slug / env / warung aktif pertama.
  * - Mode Demo Lokal: localStorage + BroadcastChannel (tanpa Supabase).
  */
+
+/** Antrean pesanan pelanggan saat offline (dikirim ulang otomatis saat online). */
+const OFFLINE_KEY = 'warasaji_antrean_offline';
+interface AntreanOffline {
+  p_warung_id: string;
+  p_no_meja: string | null;
+  p_nama_pemesan: string | null;
+  p_tipe: string;
+  p_catatan: string | null;
+  p_items: unknown[];
+  ts: number;
+}
+function bacaAntrean(): AntreanOffline[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(OFFLINE_KEY) ?? '[]') as AntreanOffline[];
+    return Array.isArray(raw) ? raw : [];
+  } catch { return []; }
+}
+function tulisAntrean(a: AntreanOffline[]) {
+  try { localStorage.setItem(OFFLINE_KEY, JSON.stringify(a)); } catch { /* abaikan */ }
+}
+
 export function useWarungData() {
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
@@ -72,7 +94,10 @@ export function useWarungData() {
   const [authChecked, setAuthChecked] = useState(false);
   const [nowMs, setNowMs] = useState(Date.now());
 
+  const [antreanOffline, setAntreanOffline] = useState<number>(() => bacaAntrean().length);
   const warungIdRef = useRef<string | null>(null);
+
+
   const flashTimer = useRef<number | undefined>(undefined);
 
   const flash = useCallback((msg: string) => {
@@ -80,6 +105,29 @@ export function useWarungData() {
     window.clearTimeout(flashTimer.current);
     flashTimer.current = window.setTimeout(() => setNotice(null), 4500);
   }, []);
+
+  const flushAntrean = useCallback(async () => {
+    if (!supabase) return;
+    const sisa: AntreanOffline[] = [];
+    let terkirim = 0;
+    for (const item of bacaAntrean()) {
+      const { p_warung_id, p_no_meja, p_nama_pemesan, p_tipe, p_catatan, p_items } = item;
+      const { error } = await supabase.rpc('place_public_order', {
+        p_warung_id, p_no_meja, p_nama_pemesan, p_tipe, p_catatan, p_items,
+      });
+      if (error) sisa.push(item);
+      else terkirim += 1;
+    }
+    tulisAntrean(sisa);
+    setAntreanOffline(sisa.length);
+    if (terkirim > 0) flash(`📤 ${terkirim} pesanan offline berhasil terkirim ke dapur.`);
+  }, [flash]);
+
+  useEffect(() => {
+    const onOnline = () => void flushAntrean();
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [flushAntrean]);
 
   useEffect(() => {
     const t = window.setInterval(() => setNowMs(Date.now()), 1000);
@@ -365,6 +413,28 @@ export function useWarungData() {
         })),
       });
       if (error) {
+        const tampaknyaOffline = !navigator.onLine || /fetch|network|failed/i.test(error.message ?? '');
+        if (tampaknyaOffline) {
+          const antrean = bacaAntrean();
+          antrean.push({
+            p_warung_id: warungId,
+            p_no_meja: opts.noMeja?.trim() || null,
+            p_nama_pemesan: opts.namaPemesan?.trim() || null,
+            p_tipe: opts.tipe ?? (opts.noMeja?.trim() ? 'qr_meja' : 'takeaway'),
+            p_catatan: opts.catatan?.trim() || null,
+            p_items: lines.map((l) => ({
+              menu_id: l.menu.id,
+              qty: l.qty,
+              level_pedas: l.pedas ?? null,
+              catatan: l.catatan ?? null,
+            })),
+            ts: Date.now(),
+          });
+          tulisAntrean(antrean);
+          setAntreanOffline(antrean.length);
+          flash('📴 Tidak ada sinyal — pesanan disimpan dan akan otomatis terkirim ke dapur saat online lagi.');
+          return null;
+        }
         flash(`Gagal memesan: ${error.message}`);
         return null;
       }
@@ -627,6 +697,8 @@ export function useWarungData() {
     nowMs,
     placeOrder,
     placePublicOrder,
+    antreanOffline,
+    flushAntrean,
     updateStatus,
     settleOrder,
     toggleMenu,

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase, resolveUserContext } from '../lib/supabase';
+import { bolehApp } from '../lib/akses';
 import type { User } from '@supabase/supabase-js';
 import {
   elapsedLabel,
@@ -77,6 +78,7 @@ function parseSnapLines(text: string): SnapRow[] {
 export default function App() {
   const [role, setRole] = useState<Role>('kasir');
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  const [peranLogin, setPeranLogin] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [warungId, setWarungId] = useState<string | null>(null);
@@ -237,7 +239,10 @@ export default function App() {
           return;
         }
         const ctx = await resolveUserContext();
+        setPeranLogin(ctx.peran);
         if (ctx.peran === 'platform_admin') { setIsPlatformAdmin(true); setRole('platform'); }
+        else if (ctx.peran === 'dapur') setRole('dapur');
+        else if (ctx.peran === 'owner') setRole('owner');
         const wId = ctx.warungId;
         if (!alive) return;
         if (wId) {
@@ -757,11 +762,17 @@ export default function App() {
       </header>
 
       <nav className="role-tabs" aria-label="Pilih peran">
-        <button className={role === 'kasir' ? 'active' : ''} onClick={() => setRole('kasir')}>📖 Kasir</button>
-        <button className={role === 'dapur' ? 'active' : ''} onClick={() => setRole('dapur')}>
-          👨‍🍳 Dapur {kitchenOrders.length > 0 && <span className="count">{kitchenOrders.length}</span>}
-        </button>
-        <button className={role === 'owner' ? 'active' : ''} onClick={() => setRole('owner')}>📊 Owner</button>
+        {(!supabase || !peranLogin || bolehApp(peranLogin, 'kasir')) && (
+          <button className={role === 'kasir' ? 'active' : ''} onClick={() => setRole('kasir')}>📖 Kasir</button>
+        )}
+        {(!supabase || !peranLogin || bolehApp(peranLogin, 'dapur')) && (
+          <button className={role === 'dapur' ? 'active' : ''} onClick={() => setRole('dapur')}>
+            👨‍🍳 Dapur {kitchenOrders.length > 0 && <span className="count">{kitchenOrders.length}</span>}
+          </button>
+        )}
+        {(!supabase || !peranLogin || bolehApp(peranLogin, 'bos')) && (
+          <button className={role === 'owner' ? 'active' : ''} onClick={() => setRole('owner')}>📊 Owner</button>
+        )}
         {isPlatformAdmin && (<button className={role === 'platform' ? 'active' : ''} onClick={() => setRole('platform')}>🗺️ Platform</button>)}
       </nav>
 

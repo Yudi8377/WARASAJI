@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useWarungData } from '../lib/useWarungData';
 import { useKelola } from '../lib/useKelola';
 import { supabase } from '../lib/supabase';
-import LoginGate from './LoginGate';
+import LoginGate, { RoleGate } from './LoginGate';
+import { bolehApp } from '../lib/akses';
 import { FITUR_LABELS, formatRupiah } from '../lib/data';
 
 type TabId = 'inventori' | 'sdm' | 'crm' | 'erp' | 'cabang';
@@ -101,6 +102,10 @@ export default function KelolaApp() {
 
   if (supabase && d.authChecked && !d.sessionUser) {
     return <LoginGate title="Manajemen WARASAJI" subtitle="Inventori, SDM, CRM & pembelian warung Anda" />;
+  }
+
+  if (supabase && d.authChecked && d.sessionUser && !bolehApp(d.peran, 'kelola')) {
+    return <RoleGate peran={d.peran} aplikasi="Manajemen Warung" />;
   }
 
   const kasbonKBelum = (karyId: string) =>

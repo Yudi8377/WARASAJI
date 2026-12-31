@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useWarungData } from '../lib/useWarungData';
 import { supabase } from '../lib/supabase';
-import LoginGate from './LoginGate';
+import LoginGate, { RoleGate } from './LoginGate';
+import { bolehApp } from '../lib/akses';
 import { formatRupiah, type MenuItem, type Order } from '../lib/data';
 
 interface CartLine {
@@ -114,6 +115,10 @@ export default function KasirApp() {
 
   const needLogin = !!supabase && d.authChecked && !d.sessionUser;
   if (needLogin) return <LoginGate title="Kasir WARASAJI" subtitle="Masuk sebagai kasir warung Anda" />;
+
+  if (supabase && d.authChecked && d.sessionUser && !bolehApp(d.peran, 'kasir')) {
+    return <RoleGate peran={d.peran} aplikasi="Kasir" />;
+  }
 
   if (supabase && d.authChecked && d.sessionUser && !d.warungId) {
     return (

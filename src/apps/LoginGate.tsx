@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { appUtama, hrefApp, LABEL_APP, labelPeran } from '../lib/akses';
 
 /** Layar masuk ringkas untuk halaman Kasir/Dapur/Admin dalam mode Supabase Live. */
 export default function LoginGate({ title, subtitle }: { title: string; subtitle?: string }) {
@@ -38,6 +39,38 @@ export default function LoginGate({ title, subtitle }: { title: string; subtitle
         <p className="auth-note">
           Belum punya akun? <a href={`${import.meta.env.BASE_URL}app`}>Daftar warung baru</a> lewat aplikasi lengkap, atau kembali ke{' '}
           <a href={import.meta.env.BASE_URL}>semua aplikasi</a>.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** Layar penolakan saat akun yang masuk tidak memiliki peran untuk halaman ini. */
+export function RoleGate({ peran, aplikasi }: { peran: string | null; aplikasi: string }) {
+  const utama = appUtama(peran);
+  return (
+    <div className="app auth-wrap">
+      <div className="auth-card">
+        <div className="hub-card-icon" aria-hidden>🔒</div>
+        <h1>Halaman Khusus Peran</h1>
+        <p className="auth-tag">
+          {aplikasi} hanya dapat dibuka oleh peran yang berhak. Akun Anda masuk sebagai{' '}
+          <strong>{labelPeran(peran)}</strong>.
+        </p>
+        <p className="auth-note">
+          Setiap peran hanya melihat aplikasi sesuai kebutuhannya. Bila ini keliru, hubungi pemilik warung
+          untuk menyesuaikan peran akun Anda.
+        </p>
+        {utama && (
+          <a className="btn-primary wide" href={hrefApp(utama)}>
+            Buka {LABEL_APP[utama]} →
+          </a>
+        )}{' '}
+        <a className="btn-secondary wide" href={import.meta.env.BASE_URL}>
+          Ke Beranda Sesuai Peran
+        </a>
+        <p className="auth-note">
+          <button className="btn-secondary" onClick={() => void supabase?.auth.signOut()}>Keluar</button>
         </p>
       </div>
     </div>

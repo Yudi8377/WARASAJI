@@ -514,3 +514,28 @@ Presentasi visual konsep ini: `WARASAJI-Konsep-Presentasi.html`.
   - **Sistem & Kesehatan:** total pesanan, pesanan/pembayaran hari ini, total akun tim, pemeliharaan kedaluwarsa, kartu keamanan/layanan (RLS, Realtime, Auth, migrasi), tautan Supabase Dashboard.
 - **Alias rute `/console`** menuju konsol yang sama (`/console` dan `/admin`); folder fisik `console/` ikut dibuat pasca-build untuk hosting statis.
 - Akses tetap dijaga: tanpa login → LoginGate “Platform Console”; login non-platform_admin → kartu Akses Terbatas yang mengarahkan kembali ke Hub Warung. Semua rute terverifikasi 200.
+
+---
+
+## Adendum 16 — Landing Page & Menu Sesuai Peran + RLS Tulis per Peran (31 Desember 2026)
+
+- **Sebelumnya:** Hub menampilkan semua aplikasi untuk semua orang; gerbang halaman hanya memeriksa “sudah login”, sehingga akun kasir bisa membuka Laporan Bos/Manajemen dari URL langsung (data sudah dibatasi RLS, tampilan belum).
+- **Kini — landing page Hub sesuai peran** (`src/lib/akses.ts` sebagai peta hak akses tampilan):
+  - **Belum login:** hanya Menu Pelanggan + kartu Masuk/Daftar (sebagai pelanggan).
+  - **Owner:** Laporan Bos (utama ★), Manajemen, Menu & Kelola, Kasir, Dapur, Aplikasi Lengkap.
+  - **Kasir:** Kasir (utama ★), Menu Pelanggan, Aplikasi Lengkap.
+  - **Dapur:** Layar Dapur (utama ★), Menu Pelanggan, Aplikasi Lengkap.
+  - **Platform Admin:** Platform Console (utama ★) + aplikasi tenant.
+  - Header Hub menyapa pengguna (“Halo, … — peran di warung …”) dan menandai aplikasi utama perannya; kartu di luar hak tidak ditampilkan sama sekali.
+- **Gerbang peran di aplikasi:** `/bos` & `/kelola` khusus owner/platform_admin; `/kasir` owner|kasir|platform_admin; `/dapur` owner|dapur|platform_admin — yang tidak berhak diarahkan pulang lewat layar “Halaman Khusus Peran”. Panel Kelola Menu di `/menu` khusus owner/platform_admin (menu publik tetap untuk pelanggan). Tab Aplikasi Lengkap disesuaikan peran dan tab awal mengikuti peran (dapur→Dapur, owner→Owner).
+- **Database (migrasi 0009 terpasang live):** helper `has_peran()`/`is_owner_of()`; kebijakan tulis per peran — menu/kategori/pengaturan warung/manajemen (inventori, SDM, CRM, pembelian) hanya **owner**; pesanan & pembayaran dibuat **owner|kasir**; status pesanan diubah **owner|kasir|dapur**; kasbon pelanggan **owner|kasir**; hapus data operasional hanya owner. Baca tetap sesama anggota warung; RPC publik (definer) & trigger stok tidak terpengaruh.
+- **Verifikasi live:** token kasir → INSERT menu **403**, INSERT pesanan **201**; token dapur → INSERT pesanan **403**; token bos → INSERT+DELETE menu **201/204**. Build & semua rute 200.
+
+---
+
+## Adendum 17 — Agregasi Laporan Server & Antrean Offline (31 Desember 2026)
+
+- **Masalah sebelumnya:** Laporan Bos menghitung omzet dari pembayaran dan menu terlaris dari **100 pesanan terakhir yang dimuat perangkat** — warung ramai (>100 pesanan/7 hari) membaca angka kurang akurat, dan labelnya pun harus diakui begitu.
+- **Kini (migrasi 0010 `laporan_bos_server` terpasang live):** RPC `laporan_bos(p_warung, p_hari)` menghitung di server dari **seluruh** data: omzet & transaksi hari ini, total & rata-rata periode, seri harian (tanggal kosong tetap muncul bernilai 0), dan top-5 menu — semua dalam zona waktu **Asia/Jakarta**. Akses hanya anggota warung yang bersangkutan / super-admin. Laporan Bos memakainya bila tersedia (dan menyegarkan diri setiap ada pesanan/transaksi baru lewat Realtime), dengan hitungan lokal sebagai cadangan mode demo.
+- **Antrean offline pesanan pelanggan:** bila pengiriman pesanan QR gagal karena jaringan (`navigator.offline` / error fetch), pesanan **disimpan di localStorage** (`warasaji_antrean_offline`) alih-alih hilang; banner di menu pelanggan menunjukkannya dengan tombol “Kirim sekarang”, dan pesanan terkirim otomatis saat peristiwa `online` terjadi. Error validasi biasa (menu habis, dsb.) tetap langsung ditampilkan, tidak diantrekan.
+- Semua 9 rute terverifikasi 200; situs live GitHub Pages sehat (200).

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useWarungData } from '../lib/useWarungData';
 import { supabase } from '../lib/supabase';
-import LoginGate from './LoginGate';
+import LoginGate, { RoleGate } from './LoginGate';
+import { bolehApp } from '../lib/akses';
 import { elapsedLabel, elapsedMinutes, type Order, type OrderStatus } from '../lib/data';
 
 function beep() {
@@ -61,6 +62,10 @@ export default function DapurApp() {
 
   const needLogin = !!supabase && d.authChecked && !d.sessionUser;
   if (needLogin) return <LoginGate title="Dapur WARASAJI" subtitle="Masuk sebagai tim dapur warung Anda" />;
+
+  if (supabase && d.authChecked && d.sessionUser && !bolehApp(d.peran, 'dapur')) {
+    return <RoleGate peran={d.peran} aplikasi="Layar Dapur" />;
+  }
 
   const clock = new Date(d.nowMs).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 

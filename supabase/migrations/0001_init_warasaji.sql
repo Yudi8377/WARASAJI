@@ -192,6 +192,6 @@ begin
 end $$;
 
 -- ---------- Realtime (kasir -> dapur) ----------
-alter publication supabase_realtime add table public.orders;
-alter publication supabase_realtime add table public.order_items;
-alter publication supabase_realtime add table public.menus;
+do $$ begin alter publication supabase_realtime add table public.orders;       exception when duplicate_object then null; end $$;
+do $$ begin alter publication supabase_realtime add table public.order_items; exception when duplicate_object then null; end $$;
+do $$ begin alter publication supabase_realtime add table public.menus;       exception when duplicate_object then null; end $$;

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { supabase, resolveWarungId } from './lib/supabase';
+import { supabase, resolveUserContext } from './lib/supabase';
+import type { User } from '@supabase/supabase-js';
 import {
   elapsedLabel,
   elapsedMinutes,
@@ -15,7 +16,10 @@ import {
   type OrderItem,
   type OrderStatus,
   type Payment,
+  type Plan,
   type Role,
+  type Subscription,
+  type TenantWarung,
 } from './lib/data';
 
 interface CartLine {
@@ -35,6 +39,40 @@ const uid = () =>
     : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
 const menuEmoji = (m: MenuItem) => m.emoji ?? '🍽️';
+
+const DEMO_PLANS: Plan[] = [
+  { id: 'plan-starter', nama: 'Starter', deskripsi: 'Kasir, dapur bersuara, laporan bos, kasbon digital', harga_bulan: 49000, harga_tahun: 490000, max_perangkat: 2, fitur: {}, urutan: 1 },
+  { id: 'plan-pro', nama: 'Pro', deskripsi: 'Semua Starter + QR Meja + stok & HPP otomatis', harga_bulan: 99000, harga_tahun: 990000, max_perangkat: 10, fitur: {}, urutan: 2 },
+  { id: 'plan-cabang', nama: 'Cabang', deskripsi: 'Banyak cabang dalam satu jaringan', harga_bulan: 249000, harga_tahun: 2490000, max_perangkat: null, fitur: {}, urutan: 3 },
+];
+
+const slugify = (text: string) =>
+  text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'warung';
+
+interface SnapRow { nama: string; harga: number }
+
+/** Baca baris menu hasil ketikan/OCR: "Nama | 15000" atau "Nama 15000" atau "Nama - Rp15.000" */
+function parseSnapLines(text: string): SnapRow[] {
+  return text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((line): SnapRow | null => {
+      if (line.includes('|')) {
+        const parts = line.split('|');
+        const harga = parseInt(parts[parts.length - 1].replace(/[^\d]/g, ''), 10);
+        const nama = parts.slice(0, -1).join('|').trim();
+        return nama && Number.isFinite(harga) && harga > 0 ? { nama, harga } : null;
+      }
+      const nums = line.match(/\d[\d.,]*/g);
+      if (!nums?.length) return null;
+      const last = nums[nums.length - 1];
+      const harga = parseInt(last.replace(/[^\d]/g, ''), 10);
+      const nama = line.slice(0, line.lastIndexOf(last)).replace(/[-–—:]+$/, '').trim();
+      return nama && Number.isFinite(harga) && harga > 0 ? { nama, harga } : null;
+    })
+    .filter((x): x is SnapRow => x !== null);
+}
 
 export default function App() {
   const [role, setRole] = useState<Role>('kasir');
@@ -62,6 +100,20 @@ export default function App() {
   const [tendered, setTendered] = useState('');
 
   const [newMenu, setNewMenu] = useState({ nama: '', harga: '', kategori_id: '', emoji: '🍽️' });
+  const [plans, setPlans] = useState<Plan[]>(DEMO_PLANS);
+  const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
+  const [tenants, setTenants] = useState<TenantWarung[]>([]);
+  const [tenantForm, setTenantForm] = useState({ namaWarung: '', namaOwner: '', planId: '', trial: true });
+  const [snapText, setSnapText] = useState('');
+  const [snapPhoto, setSnapPhoto] = useState<string | null>(null);
+  const [snapCategory, setSnapCategory] = useState('');
+  const [sessionUser, setSessionUser] = useState<User | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authMsg, setAuthMsg] = useState<string | null>(null);
+  const [regForm, setRegForm] = useState({ namaWarung: '', namaOwner: '', planId: '', trial: true });
 
   const [nowMs, setNowMs] = useState(Date.now());
   const roleRef = useRef<Role>('kasir');
@@ -117,7 +169,7 @@ export default function App() {
 
   async function loadSupabase(wId: string) {
     if (!supabase) return;
-    const [menuRes, catRes, orderRes, payRes] = await Promise.all([
+    const [menuRes, catRes, orderRes, payRes, planRes, subRes, warungRes] = await Promise.all([
       supabase.from('menus').select('*').eq('warung_id', wId).order('urutan'),
       supabase.from('categories').select('*').eq('warung_id', wId).order('urutan'),
       supabase
@@ -127,6 +179,9 @@ export default function App() {
         .order('created_at', { ascending: false })
         .limit(100),
       supabase.from('payments').select('*').order('created_at', { ascending: false }).limit(200),
+      supabase.from('plans').select('*').order('urutan'),
+      supabase.from('subscriptions').select('*').order('created_at', { ascending: false }),
+      supabase.from('warungs').select('id, nama, slug, is_active').order('created_at'),
     ]);
 
     if (menuRes.error || orderRes.error) {
@@ -140,6 +195,13 @@ export default function App() {
     );
     setOrders(mapped);
     setPayments((payRes.data ?? []) as Payment[]);
+    if (!planRes.error && planRes.data && planRes.data.length > 0) {
+      const loadedPlans = planRes.data as Plan[];
+      setPlans(loadedPlans);
+      setTenantForm((prev) => (prev.planId ? prev : { ...prev, planId: loadedPlans[0]?.id ?? '' }));
+    }
+    if (!subRes.error) setSubscriptions((subRes.data ?? []) as Subscription[]);
+    if (!warungRes.error) setTenants((warungRes.data ?? []) as TenantWarung[]);
     detectNewOrders(mapped);
   }
 
@@ -149,10 +211,33 @@ export default function App() {
     let alive = true;
     let unsubscribeLocal: (() => void) | undefined;
     let channel: ReturnType<NonNullable<typeof supabase>['channel']> | undefined;
+    let authSub: { unsubscribe: () => void } | undefined;
 
     (async () => {
       if (supabase) {
-        const wId = await resolveWarungId();
+        authSub = supabase.auth.onAuthStateChange((event, session) => {
+          setSessionUser(session?.user ?? null);
+          if (!alive) return;
+          if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') window.location.reload();
+        }).data.subscription;
+        const { data: planData } = await supabase.from('plans').select('*').order('urutan');
+        if (planData && planData.length > 0 && alive) {
+          const loaded = planData as Plan[];
+          setPlans(loaded);
+          setRegForm((prev) => (prev.planId ? prev : { ...prev, planId: loaded[0]?.id ?? '' }));
+        }
+        const { data: sessionData } = await supabase.auth.getSession();
+        const currentUser = sessionData.session?.user ?? null;
+        if (!alive) return;
+        setSessionUser(currentUser);
+        setAuthChecked(true);
+        if (!currentUser) {
+          setLoading(false);
+          return;
+        }
+        const ctx = await resolveUserContext();
+        if (ctx.peran === 'platform_admin') setRole('platform');
+        const wId = ctx.warungId;
         if (!alive) return;
         if (wId) {
           setWarungId(wId);
@@ -165,9 +250,8 @@ export default function App() {
             .subscribe();
         } else {
           setNotice(
-            'Supabase terhubung, tetapi belum ada data warung. Jalankan supabase/migrations/0001_init_warasaji.sql lalu supabase/seed-contoh.sql di SQL Editor proyek Anda.',
+            'Akun Anda belum terhubung ke warung mana pun. Super-admin dapat mendaftarkan warung dari tab Platform, atau daftar warung baru lewat layar masuk.',
           );
-          applyLocal(loadLocal());
         }
       } else {
         applyLocal(loadLocal());
@@ -179,6 +263,7 @@ export default function App() {
     return () => {
       alive = false;
       unsubscribeLocal?.();
+      authSub?.unsubscribe();
       if (supabase && channel) void supabase.removeChannel(channel);
     };
     // loadSupabase sengaja dijalankan sekali saat mount
@@ -428,13 +513,225 @@ export default function App() {
     setNotice('Menu baru ditambahkan.');
   }
 
+  const parsedSnap = useMemo(() => parseSnapLines(snapText), [snapText]);
+
+  const planById = useMemo(() => {
+    const map = new Map<string, Plan>();
+    plans.forEach((pl) => map.set(pl.id, pl));
+    return map;
+  }, [plans]);
+
+  const latestSubByWarung = useMemo(() => {
+    const map = new Map<string, Subscription>();
+    subscriptions.forEach((sub) => {
+      if (!map.has(sub.warung_id)) map.set(sub.warung_id, sub);
+    });
+    return map;
+  }, [subscriptions]);
+
+  const platformTenants: TenantWarung[] = supabase
+    ? tenants
+    : [{ id: 'demo', nama: 'Warung Contoh — WARASAJI Demo', slug: 'warung-contoh-demo', is_active: true }];
+
+  const platformStats = useMemo(() => {
+    const subs = subscriptions.filter((x) => x.status === 'aktif' || x.status === 'trial');
+    const mrr = subs
+      .filter((x) => x.status === 'aktif')
+      .reduce((sum, x) => sum + (x.plan_id ? planById.get(x.plan_id)?.harga_bulan ?? 0 : 0), 0);
+    const soon = subs.filter((x) => {
+      const end = x.trial_berakhir_pada ?? x.periode_berakhir_pada;
+      if (!end) return false;
+      const days = (+new Date(end) - Date.now()) / 86400000;
+      return days >= 0 && days <= 7;
+    });
+    return { mrr, aktif: subs.filter((x) => x.status === 'aktif').length, trial: subs.filter((x) => x.status === 'trial').length, soon };
+  }, [subscriptions, planById]);
+
+  async function createTenant(e: React.FormEvent) {
+    e.preventDefault();
+    if (!supabase) {
+      setNotice('Mode Demo Lokal: pendaftaran tenant asli membutuhkan Supabase (isi .env.local).');
+      return;
+    }
+    if (!tenantForm.namaWarung.trim()) return;
+    const slug = slugify(tenantForm.namaWarung);
+    const { data: warungRow, error } = await supabase
+      .from('warungs')
+      .insert({ nama: tenantForm.namaWarung.trim(), slug, is_active: true })
+      .select('id')
+      .single();
+    if (error || !warungRow) {
+      setNotice(`Gagal mendaftarkan warung: ${error?.message ?? ''} (slug mungkin sudah dipakai — ubah nama warung sedikit)`);
+      return;
+    }
+    await supabase.from('profiles').insert({
+      warung_id: warungRow.id,
+      nama: tenantForm.namaOwner.trim() || 'Owner',
+      peran: 'owner',
+    });
+    const now = new Date();
+    const trialEnd = new Date(now.getTime() + 14 * 86400000);
+    const periodEnd = new Date(now.getTime() + 30 * 86400000);
+    await supabase.from('subscriptions').insert({
+      warung_id: warungRow.id,
+      plan_id: tenantForm.planId || plans[0]?.id || null,
+      status: tenantForm.trial ? 'trial' : 'aktif',
+      trial_berakhir_pada: tenantForm.trial ? trialEnd.toISOString() : null,
+      periode_berakhir_pada: tenantForm.trial ? null : periodEnd.toISOString(),
+      sumber: 'manual',
+      catatan: 'Pendaftaran oleh super-admin platform',
+    });
+    const currentId = warungId ?? warungRow.id;
+    setWarungId(currentId);
+    await loadSupabase(currentId);
+    setTenantForm({ namaWarung: '', namaOwner: '', planId: plans[0]?.id ?? '', trial: true });
+    setNotice(`✅ Warung “${tenantForm.namaWarung.trim()}” terdaftar (slug: ${slug}).`);
+  }
+
+  async function importSnap() {
+    if (parsedSnap.length === 0) return;
+    const kategoriId = snapCategory || categories[0]?.id || null;
+    if (supabase && warungId) {
+      const rows = parsedSnap.map((r, idx) => ({
+        warung_id: warungId,
+        kategori_id: kategoriId,
+        nama: r.nama,
+        harga: r.harga,
+        emoji: '🍽️',
+        tersedia: true,
+        urutan: menus.length + idx + 1,
+      }));
+      const { error } = await supabase.from('menus').insert(rows);
+      if (error) {
+        setNotice(`Gagal mengimpor menu: ${error.message}`);
+        return;
+      }
+      await loadSupabase(warungId);
+    } else {
+      commitLocal((st) => ({
+        ...st,
+        menus: [
+          ...st.menus,
+          ...parsedSnap.map((r, idx) => ({
+            id: uid(),
+            kategori_id: kategoriId,
+            nama: r.nama,
+            deskripsi: null,
+            harga: r.harga,
+            harga_modal: 0,
+            foto_url: null,
+            emoji: '🍽️',
+            tersedia: true,
+            terlaris: false,
+            estimasi_menit: null,
+            urutan: st.menus.length + idx + 1,
+          })),
+        ],
+      }));
+    }
+    setSnapText('');
+    setSnapPhoto(null);
+    setNotice(`📸 MenuSnap: ${parsedSnap.length} menu berhasil ditambahkan.`);
+  }
+
+  async function handleLogin(e: React.FormEvent) {
+    e.preventDefault();
+    if (!supabase) return;
+    setAuthMsg('Memproses…');
+    const { error } = await supabase.auth.signInWithPassword({ email: authEmail, password: authPassword });
+    if (error) setAuthMsg(`Gagal masuk: ${error.message}`);
+  }
+
+  async function handleRegister(e: React.FormEvent) {
+    e.preventDefault();
+    if (!supabase) return;
+    setAuthMsg('Mendaftarkan warung Anda…');
+    const { data, error } = await supabase.auth.signUp({ email: authEmail, password: authPassword });
+    if (error) {
+      setAuthMsg(`Gagal daftar: ${error.message}`);
+      return;
+    }
+    if (!data.user) {
+      setAuthMsg('Pendaftaran terkirim. Bila diminta, konfirmasi email Anda lalu masuk.');
+      return;
+    }
+    if (!data.session) {
+      setAuthMsg('Akun dibuat. Buka email Anda untuk konfirmasi, lalu masuk untuk menyelesaikan pendaftaran warung.');
+      return;
+    }
+    const { error: rpcError } = await supabase.rpc('register_tenant', {
+      p_nama_warung: regForm.namaWarung.trim(),
+      p_slug: slugify(regForm.namaWarung),
+      p_nama_owner: regForm.namaOwner.trim(),
+      p_plan_id: regForm.planId || plans[0]?.id || null,
+      p_trial: regForm.trial,
+    });
+    if (rpcError) {
+      setAuthMsg(`Akun masuk berhasil, tetapi pendaftaran warung gagal: ${rpcError.message}`);
+      return;
+    }
+    window.location.reload();
+  }
+
   const tenderedNum = tendered ? Number(tendered) : null;
   const changeDue = tenderedNum !== null && !Number.isNaN(tenderedNum) ? tenderedNum - (payOrder?.total ?? 0) : null;
+
+  const fmtDate = (iso: string | null | undefined) =>
+    iso ? new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso)) : '—';
 
   const orderLabel = (o: Order) =>
     o.no_meja ? `Meja ${o.no_meja}` : o.nama_pemesan ? o.nama_pemesan : 'Takeaway';
 
   /* ----------------------------- render ----------------------------- */
+
+  if (supabase && authChecked && !sessionUser) {
+    return (
+      <div className="app auth-wrap">
+        <div className="auth-card">
+          <img className="auth-emblem" src="/brand/warasaji-emblem-transparent.png" alt="Logo WARASAJI" />
+          <h1>WARASAJI</h1>
+          <p className="auth-tag">Klik di Kasir • Bunyi di Dapur • Omzet Terpantau</p>
+          <div className="auth-switch">
+            <button className={authMode === 'login' ? 'active' : ''} onClick={() => { setAuthMode('login'); setAuthMsg(null); }}>Masuk</button>
+            <button className={authMode === 'register' ? 'active' : ''} onClick={() => { setAuthMode('register'); setAuthMsg(null); }}>Daftar Warung Baru</button>
+          </div>
+
+          {authMode === 'login' ? (
+            <form onSubmit={(e) => void handleLogin(e)}>
+              <label>Email<input type="email" required autoComplete="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="email@warung.id" /></label>
+              <label>Password<input type="password" required autoComplete="current-password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="••••••••" /></label>
+              <button className="btn-primary wide" type="submit">Masuk ke WARASAJI</button>
+            </form>
+          ) : (
+            <form onSubmit={(e) => void handleRegister(e)}>
+              <label>Nama warung<input required value={regForm.namaWarung} onChange={(e) => setRegForm({ ...regForm, namaWarung: e.target.value })} placeholder="mis. Warung Bu Tini" /></label>
+              <label>Nama pemilik<input value={regForm.namaOwner} onChange={(e) => setRegForm({ ...regForm, namaOwner: e.target.value })} placeholder="Nama Anda" /></label>
+              <label>Email<input type="email" required autoComplete="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="email@warung.id" /></label>
+              <label>Password<input type="password" required minLength={6} autoComplete="new-password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="Minimal 6 karakter" /></label>
+              <label>Paket awal
+                <select value={regForm.planId} onChange={(e) => setRegForm({ ...regForm, planId: e.target.value })}>
+                  {plans.map((pl) => (
+                    <option key={pl.id} value={pl.id}>{pl.nama} — {formatRupiah(pl.harga_bulan)}/bln</option>
+                  ))}
+                </select>
+              </label>
+              <label className="trial-check">
+                <input type="checkbox" checked={regForm.trial} onChange={(e) => setRegForm({ ...regForm, trial: e.target.checked })} />
+                Mulai dengan trial 14 hari gratis
+              </label>
+              <button className="btn-primary wide" type="submit">Daftarkan Warung Saya</button>
+            </form>
+          )}
+
+          {authMsg && <p className="auth-msg">{authMsg}</p>}
+          <p className="auth-note">
+            Pemilik warung lama (termasuk tenant demo) perlu dihubungkan akunnya oleh super-admin platform
+            sebelum bisa masuk ke data warungnya.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="app">
@@ -445,8 +742,17 @@ export default function App() {
           <p>Klik di Kasir • Bunyi di Dapur • Omzet Terpantau</p>
         </div>
         <span className={`mode-badge ${supabase ? 'live' : ''}`}>
-          {supabase ? (warungId ? '🟢 Supabase Live' : '🟡 Supabase belum disiapkan') : '🟠 Mode Demo Lokal'}
+          {supabase ? (warungId ? '🟢 Supabase Live' : '🟡 Supabase Live') : '🟠 Mode Demo Lokal'}
         </span>
+        {sessionUser && supabase && (
+          <button
+            className="btn-secondary logout-btn"
+            title={sessionUser.email ?? ''}
+            onClick={() => void supabase?.auth.signOut()}
+          >
+            Keluar
+          </button>
+        )}
       </header>
 
       <nav className="role-tabs" aria-label="Pilih peran">
@@ -455,6 +761,7 @@ export default function App() {
           👨‍🍳 Dapur {kitchenOrders.length > 0 && <span className="count">{kitchenOrders.length}</span>}
         </button>
         <button className={role === 'owner' ? 'active' : ''} onClick={() => setRole('owner')}>📊 Owner</button>
+        <button className={role === 'platform' ? 'active' : ''} onClick={() => setRole('platform')}>🗺️ Platform</button>
       </nav>
 
       {notice && <div className="notice">{notice}</div>}
@@ -697,6 +1004,56 @@ export default function App() {
             </section>
           </div>
 
+          <section className="panel snap-panel">
+            <h2>📸 MenuSnap — Foto Buku Menu Jadi Menu Digital</h2>
+            <p className="empty">
+              1) Foto buku menu kertas warung. 2) Ketik/tempel hasil bacaan (boleh dari OCR galeri/HP),
+              satu baris per menu dengan format <strong>Nama | Harga</strong> (mis. <em>Nasi Goreng | 15000</em>).
+              3) Periksa pratinjau di bawah, lalu tambahkan sekaligus ke menu digital.
+            </p>
+            <label className="snap-file">
+              📷 Pilih foto buku menu
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) setSnapPhoto(URL.createObjectURL(f));
+                }}
+              />
+            </label>
+            {snapPhoto && <img className="snap-preview" src={snapPhoto} alt="Foto buku menu" />}
+            <div className="snap-row">
+              <select value={snapCategory} onChange={(e) => setSnapCategory(e.target.value)}>
+                <option value="">Kategori pertama…</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>{c.nama}</option>
+                ))}
+              </select>
+              <span className="snap-count">
+                {parsedSnap.length > 0 ? `${parsedSnap.length} menu terbaca ✓` : 'Belum ada baris terbaca'}
+              </span>
+            </div>
+            <textarea
+              className="snap-text"
+              value={snapText}
+              onChange={(e) => setSnapText(e.target.value)}
+              rows={6}
+              placeholder={'Nasi Goreng Spesial | 15000\nMie Goreng | 13000\nEs Teh Manis | 5000'}
+            />
+            {parsedSnap.length > 0 && (
+              <ul className="snap-list">
+                {parsedSnap.slice(0, 8).map((r, i) => (
+                  <li key={i}><span>{r.nama}</span><strong>{formatRupiah(r.harga)}</strong></li>
+                ))}
+                {parsedSnap.length > 8 && <li><span>…dan {parsedSnap.length - 8} menu lain</span></li>}
+              </ul>
+            )}
+            <button className="btn-primary" disabled={parsedSnap.length === 0} onClick={() => void importSnap()}>
+              📸 Tambahkan {parsedSnap.length} Menu ke Etalase
+            </button>
+          </section>
+
           <section className="panel">
             <h2>🍽️ Manajemen Menu</h2>
             <form className="add-menu-form" onSubmit={(e) => void addMenu(e)}>
@@ -762,6 +1119,95 @@ export default function App() {
                 </li>
               ))}
             </ul>
+          </section>
+        </main>
+      )}
+
+      {!loading && role === 'platform' && (
+        <main className="owner-view">
+          <div className="stat-grid">
+            <div className="stat-card"><span>Warung terdaftar</span><strong>{platformTenants.length}</strong></div>
+            <div className="stat-card"><span>Langganan aktif</span><strong>{platformStats.aktif}</strong></div>
+            <div className="stat-card"><span>Trial berjalan</span><strong>{platformStats.trial}</strong></div>
+            <div className="stat-card"><span>MRR (aktif)</span><strong>{formatRupiah(platformStats.mrr)}</strong></div>
+          </div>
+
+          {platformStats.soon.length > 0 && (
+            <div className="notice">⏰ Berakhir ≤7 hari: {platformStats.soon.map((x) => platformTenants.find((t) => t.id === x.warung_id)?.nama ?? x.warung_id).join(', ')}</div>
+          )}
+
+          <section className="panel">
+            <h2>🗺️ Daftar Warung (Tenant)</h2>
+            {platformTenants.length === 0 && <p className="empty">Belum ada tenant. Daftarkan warung pertama lewat formulir di bawah.</p>}
+            <div className="table-scroll">
+              <table className="platform-table">
+                <thead><tr><th>Warung</th><th>Paket</th><th>Status</th><th>Berakhir</th></tr></thead>
+                <tbody>
+                  {platformTenants.map((t) => {
+                    const sub = latestSubByWarung.get(t.id);
+                    const plan = sub?.plan_id ? planById.get(sub.plan_id) : undefined;
+                    return (
+                      <tr key={t.id}>
+                        <td><strong>{t.nama}</strong><small className="slug">/{t.slug ?? '—'}</small></td>
+                        <td>{plan?.nama ?? (supabase ? '—' : 'Demo')}</td>
+                        <td>
+                          <span className={`status-chip ${sub?.status === 'aktif' ? 'selesai' : sub?.status === 'trial' ? 'dimasak' : 'batal'}`}>
+                            {sub ? sub.status : 'demo lokal'}
+                          </span>
+                        </td>
+                        <td>{fmtDate(sub?.trial_berakhir_pada ?? sub?.periode_berakhir_pada ?? null)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section className="panel">
+            <h2>💳 Paket Langganan</h2>
+            <div className="plan-grid">
+              {plans.map((pl) => (
+                <div key={pl.id} className="plan-card">
+                  <strong>{pl.nama}</strong>
+                  <div className="plan-price">{formatRupiah(pl.harga_bulan)}<small>/bln</small></div>
+                  <small>{formatRupiah(pl.harga_tahun)}/tahun • maks {pl.max_perangkat ?? '∞'} perangkat</small>
+                  {pl.deskripsi && <p>{pl.deskripsi}</p>}
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="panel">
+            <h2>➕ Daftarkan Warung Baru (Super-Admin)</h2>
+            {!supabase && <p className="notice">Mode Demo Lokal — pendaftaran tenant asli aktif setelah Supabase terhubung (.env.local).</p>}
+            <form className="add-menu-form" onSubmit={(e) => void createTenant(e)}>
+              <input
+                value={tenantForm.namaWarung}
+                onChange={(e) => setTenantForm({ ...tenantForm, namaWarung: e.target.value })}
+                placeholder="Nama warung baru"
+                required
+              />
+              <input
+                value={tenantForm.namaOwner}
+                onChange={(e) => setTenantForm({ ...tenantForm, namaOwner: e.target.value })}
+                placeholder="Nama pemilik"
+              />
+              <select value={tenantForm.planId} onChange={(e) => setTenantForm({ ...tenantForm, planId: e.target.value })}>
+                {plans.map((pl) => (
+                  <option key={pl.id} value={pl.id}>{pl.nama}</option>
+                ))}
+              </select>
+              <label className="trial-check">
+                <input
+                  type="checkbox"
+                  checked={tenantForm.trial}
+                  onChange={(e) => setTenantForm({ ...tenantForm, trial: e.target.checked })}
+                />
+                Mulai dengan trial 14 hari
+              </label>
+              <button className="btn-primary" type="submit" disabled={!supabase}>Daftarkan Warung</button>
+            </form>
           </section>
         </main>
       )}

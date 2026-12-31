@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WARASAJI — Konsep Warung OS untuk Nusantara</title>
+<style>
+  :root{
+    --bg:#fcf0d6; --card:#fffdf7; --ink:#2d2a26; --indigo:#2b2650;
+    --terra:#bf5a39; --gold:#dd9426; --green:#4f7c38; --line:#e8dcc0;
+    --shadow:0 14px 36px rgba(43,38,80,.12);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:radial-gradient(1100px 520px at 50% -8%,#fff8e6 0%,transparent 62%),var(--bg);color:var(--ink)}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 20px 70px}
+  /* Hero */
+  .hero{text-align:center;padding:52px 10px 26px}
+  .hero .logo{width:min(430px,86vw);height:auto}
+  .hero h1{font-size:clamp(2rem,5.4vw,3.4rem);margin:10px 0 4px;color:var(--indigo);letter-spacing:.02em}
+  .hero h1 .os{color:var(--terra)}
+  .hero .tag{font-size:clamp(1.05rem,2.6vw,1.35rem);color:#6b6252;margin:6px 0 18px}
+  .chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .chip{background:var(--card);border:2px solid var(--line);border-radius:999px;padding:8px 16px;font-weight:800;color:var(--indigo);font-size:.9rem}
+  .chip.hot{background:var(--terra);border-color:var(--terra);color:#fff}
+  .insight{max-width:780px;margin:34px auto 0;background:var(--indigo);color:#fff;border-radius:24px;padding:26px 28px;box-shadow:var(--shadow)}
+  .insight p{margin:0;font-size:clamp(1.05rem,2.4vw,1.3rem);line-height:1.55}
+  .insight b{color:#ffc978}
+  /* Sections */
+  section{margin-top:54px}
+  .kicker{text-transform:uppercase;letter-spacing:.16em;font-size:.78rem;font-weight:900;color:var(--terra);text-align:center}
+  h2.sec{font-size:clamp(1.5rem,3.6vw,2.1rem);color:var(--indigo);text-align:center;margin:8px 0 8px}
+  .sub{text-align:center;color:#6b6252;max-width:720px;margin:0 auto 26px;line-height:1.55}
+  /* Ecosystem */
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+  .mod{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:20px;box-shadow:var(--shadow)}
+  .mod .ico{font-size:2.2rem}
+  .mod h3{margin:8px 0 6px;color:var(--indigo);font-size:1.08rem}
+  .mod p{margin:0;color:#5d5648;line-height:1.5;font-size:.94rem}
+  .mod .role{display:inline-block;margin-top:10px;font-size:.72rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--terra)}
+  /* Surprise */
+  .surprise{background:linear-gradient(135deg,#2b2650,#3d3468);color:#fff;border-radius:28px;padding:30px;box-shadow:var(--shadow)}
+  .surprise h2{color:#fff}
+  .surprise .kicker{color:#ffc978}
+  .surprise .sub{color:#d9d2f2}
+  .feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:8px}
+  .feat .f{background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.18);border-radius:18px;padding:18px}
+  .feat h3{margin:6px 0 6px;font-size:1.02rem}
+  .feat p{margin:0;color:#e6e1fb;line-height:1.5;font-size:.92rem}
+  .feat .ico{font-size:1.7rem}
+  .star{display:inline-block;background:var(--gold);color:#3a2703;font-weight:900;font-size:.72rem;padding:4px 10px;border-radius:999px;margin-bottom:8px;letter-spacing:.06em}
+  /* Journey */
+  .journey{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+  .step{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:18px;position:relative}
+  .step .no{position:absolute;top:-14px;left:16px;background:var(--terra);color:#fff;font-weight:900;border-radius:999px;padding:4px 12px;font-size:.85rem}
+  .step h3{margin:12px 0 6px;color:var(--indigo);font-size:1rem}
+  .step p{margin:0;color:#5d5648;font-size:.9rem;line-height:1.5}
+  .step .time{margin-top:10px;font-weight:900;color:var(--green);font-size:.85rem}
+  /* Superadmin mock */
+  .dash{background:var(--card);border:2px solid var(--line);border-radius:24px;box-shadow:var(--shadow);padding:22px}
+  .dash-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  .dash-head h3{margin:0;color:var(--indigo)}
+  .dash-head .demo{font-size:.75rem;font-weight:800;background:#fdf0d0;color:#8a6410;border-radius:999px;padding:5px 12px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+  .stat{background:var(--indigo);color:#fff;border-radius:16px;padding:16px}
+  .stat span{font-size:.78rem;opacity:.85;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+  .stat strong{display:block;font-size:1.45rem;margin-top:4px}
+  .stat.gold{background:var(--gold);color:#3a2703}
+  .stat.green{background:var(--green)}
+  table{width:100%;border-collapse:collapse;font-size:.92rem}
+  th{color:#8a8172;text-align:left;font-size:.75rem;text-transform:uppercase;letter-spacing:.07em;padding:8px 6px;border-bottom:2px solid var(--line)}
+  td{padding:10px 6px;border-bottom:1.5px dashed var(--line)}
+  .pill{display:inline-block;padding:3px 11px;border-radius:999px;font-size:.75rem;font-weight:800}
+  .pill.aktif{background:#e2f0d4;color:#3c6423}
+  .pill.trial{background:#fdf0d0;color:#8a6410}
+  .pill.credit{background:#f3d9d7;color:#8f2a22}
+  /* Pricing */
+  .toggle{display:flex;justify-content:center;gap:8px;margin-bottom:22px}
+  .toggle button{border:2px solid var(--line);background:var(--card);color:var(--indigo);font-weight:900;border-radius:999px;padding:11px 22px;font-size:1rem;min-height:48px}
+  .toggle button.active{background:var(--indigo);color:#fff;border-color:var(--indigo)}
+  .prices{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;align-items:stretch}
+  .price{background:var(--card);border:2px solid var(--line);border-radius:24px;padding:24px;box-shadow:var(--shadow);display:flex;flex-direction:column}
+  .price.pop{border-color:var(--terra);transform:scale(1.03);position:relative}
+  .price .popbadge{position:absolute;top:-14px;left:50%;transform:translateX(-50%);background:var(--terra);color:#fff;font-weight:900;font-size:.75rem;padding:5px 14px;border-radius:999px;white-space:nowrap}
+  .price h3{margin:4px 0 2px;color:var(--indigo)}
+  .price .amt{font-size:2rem;font-weight:900;color:var(--terra);margin:8px 0 2px}
+  .price .per{color:#8a8172;font-size:.88rem}
+  .price ul{margin:14px 0 18px;padding-left:20px;color:#5d5648;line-height:1.65;font-size:.93rem;flex:1}
+  .price .cta{text-align:center;background:var(--green);color:#fff;font-weight:900;border-radius:14px;padding:13px;text-decoration:none}
+  .price.pop .cta{background:var(--terra)}
+  .fine{text-align:center;color:#8a8172;font-size:.82rem;margin-top:14px}
+  /* Roadmap */
+  .road{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+  .phase{border-radius:22px;padding:22px;color:#fff;box-shadow:var(--shadow)}
+  .phase.p1{background:var(--terra)} .phase.p2{background:var(--gold);color:#3a2703} .phase.p3{background:var(--indigo)}
+  .phase h3{margin:0 0 10px}
+  .phase ul{margin:0;padding-left:19px;line-height:1.65;font-size:.93rem}
+  /* Closing */
+  .closing{text-align:center;background:var(--card);border:2px solid var(--line);border-radius:28px;padding:34px 24px;box-shadow:var(--shadow)}
+  .closing h2{color:var(--indigo);margin:0 0 10px}
+  .closing p{color:#5d5648;line-height:1.6;max-width:680px;margin:0 auto 18px}
+  .closing .next{display:inline-block;background:var(--indigo);color:#fff;font-weight:900;border-radius:14px;padding:14px 26px;text-decoration:none}
+  footer{text-align:center;color:#8a8172;margin-top:34px;font-size:.85rem;line-height:1.6}
+  @media(max-width:640px){ .price.pop{transform:none} table{font-size:.82rem} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HERO -->
+  <div class="hero">
+    <svg class="logo" viewBox="0 0 520 190" role="img" aria-label="Logo WARASAJI — tiga atap gonjong">
+      <path d="M70 118 L128 42 L176 108 L128 84 Z" fill="#bf5a39"/>
+      <path d="M178 122 L236 30 L292 122 L250 96 L236 122 L222 96 Z" fill="#2b2650"/>
+      <path d="M296 118 L354 42 L402 108 L354 84 Z" fill="#dd9426"/>
+      <circle cx="236" cy="52" r="11" fill="none" stroke="#dd9426" stroke-width="6"/>
+      <path d="M236 34 q6 -12 0 -20 M228 38 q-8 -8 -14 -8 M244 38 q8 -8 14 -8" stroke="#dd9426" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <rect x="62" y="126" width="348" height="18" rx="4" fill="#bf5a39"/>
+      <path d="M62 135 h348" stroke="#fcf0d6" stroke-width="3" stroke-dasharray="10 8"/>
+      <rect x="72" y="128" width="10" height="14" fill="#4f7c38"/>
+      <rect x="392" y="128" width="10" height="14" fill="#4f7c38"/>
+      <text x="236" y="178" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="900" font-size="34" letter-spacing="6" fill="#2b2650">WARASAJI</text>
+    </svg>
+    <h1>WARASAJI <span class="os">Warung OS</span></h1>
+    <p class="tag">Sistem operasi warung Nusantara — dijual sebagai langganan ke ribuan warung, bukan untuk satu warung.</p>
+    <div class="chips">
+      <span class="chip hot">✨ Konsep 2.0</span>
+      <span class="chip">Multi-tenant SaaS</span>
+      <span class="chip">Kasir + Dapur + Owner + Meja + Platform</span>
+      <span class="chip">Onboarding 15 menit</span>
+    </div>
+    <div class="insight">
+      <p><b>Insight besarnya:</b> warung tidak butuh “aplikasi kasir”. Warung butuh <b>karyawan digital</b> yang tidak pernah lupa pesanan, tidak pernah salah dengar, tidak pernah bolos — dan WARASAJI menjual karyawan itu seharga segelas kopi per hari.</p>
+    </div>
+  </div>
+
+  <!-- ECOSYSTEM -->
+  <section>
+    <p class="kicker">Ekosistem</p>
+    <h2 class="sec">Satu Platform, Lima Modul yang Saling Terhubung</h2>
+    <p class="sub">Setiap warung pelanggan mendapat empat modul pemakai. Anda, pemilik platform, mendapat modul kelima yang justru paling berharga: kendali atas seluruh bisnis.</p>
+    <div class="grid">
+      <div class="mod"><div class="ico">📖</div><h3>WARASAJI Kasir</h3><p>Buku menu bergambar besar, harga jelas, level pedas &amp; catatan per item. Sekali kirim, dapur langsung bekerja.</p><span class="role">Untuk kasir / pelayan</span></div>
+      <div class="mod"><div class="ico">👨‍🍳</div><h3>WARASAJI Dapur</h3><p>Layar antrean besar dengan timer warna dan bunyi pesanan baru — dapur tidak lagi diteriaki dari depan.</p><span class="role">Untuk tukang masak</span></div>
+      <div class="mod"><div class="ico">📊</div><h3>WARASAJI Bos</h3><p>Omzet hari ini, menu terlaris, menu habis satu ketuk, tutup buku otomatis — dari HP pemilik di rumah.</p><span class="role">Untuk owner warung</span></div>
+      <div class="mod"><div class="ico">📱</div><h3>WARASAJI Meja</h3><p>Pelanggan scan QR di meja, pesan sendiri dari HP, statusnya terpantau. Antrean kasir hilang, salah catat hilang.</p><span class="role">Baru • Fase lanjutan</span></div>
+      <div class="mod"><div class="ico">🗺️</div><h3>WARASAJI Platform</h3><p>Dashboard Anda: semua warung, trial yang mau habis, langganan aktif, dan MRR bisnis Anda dalam satu peta.</p><span class="role">Khusus Anda • super-admin</span></div>
+    </div>
+  </section>
+
+  <!-- SURPRISE -->
+  <section class="surprise">
+    <p class="kicker">🎁 Kejutan</p>
+    <h2 class="sec">Fitur-Fitur yang Membuat Warung Langsung Jatuh Hati</h2>
+    <p class="sub">Bukan sekadar berfungsi — fitur ini dirancang agar pemilik warung merasa “ini yang selama ini saya butuhkan” pada pemakaian pertama.</p>
+    <div class="feat">
+      <div class="f"><span class="star">KEJUTAN UTAMA ⭐</span><div class="ico">📸</div><h3>MenuSnap — Foto Jadi Menu</h3><p>Calon pelanggan memotret buku menu kertasnya. WARASAJI membantu membaca nama &amp; harga menjadi menu digital rapi dalam hitungan menit. Onboarding yang tadinya berminggu-minggu menjadi 15 menit — dan momen “sulap” ini yang menutup penjualan.</p></div>
+      <div class="f"><div class="ico">🔔</div><h3>Dapur Bersuara</h3><p>Pesanan baru bukan hanya muncul — ia dibunyikan dan dibacakan: “Meja 3, nasi goreng pedas dua, es teh satu.” Dapur tidak perlu menatap layar.</p></div>
+      <div class="f"><div class="ico">📒</div><h3>Kasbon Pintar via WhatsApp</h3><p>Buku utang kertas diganti catatan digital per pelanggan, lengkap dengan tombol pengingat sopan via WA dan rekap mingguan untuk warung.</p></div>
+      <div class="f"><div class="ico">🌙</div><h3>Laporan Tutup Buku ke WA Bos</h3><p>Setiap tutup hari, ringkasan omzet, menu terlaris, dan kas terkirim ke WhatsApp pemilik — tanpa membuka aplikasi. Bisnis terasa hidup setiap malam.</p></div>
+      <div class="f"><div class="ico">🕵️</div><h3>Deteksi Dini Bisnis Anda</h3><p>Di sisi Platform, sistem menandai warung yang trial-nya mau habis, yang berhenti bertransaksi, dan yang siap naik paket — Anda menghubungi mereka sebelum mereka pergi. Anti-churn sejak dini.</p></div>
+      <div class="f"><div class="ico">📴</div><h3>Tetap Jalan Saat Internet Mati</h3><p>Offline-first untuk kasir dan dapur lokal, tersinkron otomatis saat online — karena warung tidak boleh berhenti hanya karena sinyal hilang.</p></div>
+    </div>
+  </section>
+
+  <!-- JOURNEY -->
+  <section>
+    <p class="kicker">Pengalaman Warung Pelanggan</p>
+    <h2 class="sec">Dari “Saya Mau Coba” ke Hafal dalam 15 Menit</h2>
+    <p class="sub">Dirancang untuk karyawan warung yang tidak terbiasa teknologi: tombol raksasa, bahasa Indonesia sederhana, nol istilah POS asing.</p>
+    <div class="journey">
+      <div class="step"><span class="no">1</span><h3>Foto Buku Menu</h3><p>Pemilik memotret menu kertasnya — MenuSnap menyusun menu digitalnya.</p><div class="time">± 5 menit</div></div>
+      <div class="step"><span class="no">2</span><h3>Atur Warung Sendiri</h3><p>Nama warung, harga, dan foto diperiksa pemilik. Tidak ada yang perlu dilakukan Anda satu per satu.</p><div class="time">± 5 menit</div></div>
+      <div class="step"><span class="no">3</span><h3>Klik = Dapur Bekerja</h3><p>Kasir mengirim pesanan pertama. Dapur mendengar bunyi dan melihat kartu antrean.</p><div class="time">± 3 menit</div></div>
+      <div class="step"><span class="no">4</span><h3>Bos Melihat Omzet</h3><p>Transaksi pertama lunas — pemilik membuka laporan hari ini dari rumah.</p><div class="time">± 2 menit</div></div>
+      <div class="step"><span class="no">5</span><h3>Langganan Dimulai</h3><p>Setelah merasakan dapur yang tenang, berpindah dari trial ke langganan terasa alami.</p><div class="time">Hari ke-14</div></div>
+    </div>
+  </section>
+
+  <!-- SUPER ADMIN -->
+  <section>
+    <p class="kicker">Sisi Anda • Pemilik Platform</p>
+    <h2 class="sec">Platform Command Center</h2>
+    <p class="sub">Seperti owner warung memantau satu dapur, Anda memantau seluruh kerajaan warung Anda. Berikut contoh tampilannya (data contoh untuk presentasi):</p>
+    <div class="dash">
+      <div class="dash-head"><h3>🗺️ WARASAJI Platform — Ringkasan</h3><span class="demo">DATA CONTOH PRESENTASI</span></div>
+      <div class="stats">
+        <div class="stat"><span>Warung aktif</span><strong>128</strong></div>
+        <div class="stat gold"><span>MRR langganan</span><strong>Rp 9,6 jt</strong></div>
+        <div class="stat"><span>Trial berjalan</span><strong>17</strong></div>
+        <div class="stat green"><span>Pesanan / hari</span><strong>4.812</strong></div>
+      </div>
+      <table>
+        <tr><th>Warung</th><th>Kota</th><th>Paket</th><th>Status</th><th>Berakhir</th></tr>
+        <tr><td><strong>Warung Bu Tini</strong></td><td>Mojokerto</td><td>Pro</td><td><span class="pill aktif">Aktif</span></td><td>28 Jan 2027</td></tr>
+        <tr><td><strong>Soto Cakrawala</strong></td><td>Surabaya</td><td>Starter</td><td><span class="pill aktif">Aktif</span></td><td>02 Feb 2027</td></tr>
+        <tr><td><strong>Kopi Senja Pagi</strong></td><td>Malang</td><td>—</td><td><span class="pill trial">Trial • 3 hari lagi</span></td><td>03 Jan 2027</td></tr>
+        <tr><td><strong>Bakso Mas Bro</strong></td><td>Kediri</td><td>Starter</td><td><span class="pill credit">Jatuh tempo</span></td><td>Tunggakan 4 hari</td></tr>
+        <tr><td><strong>Warung Makan Sederhana Raya</strong></td><td>Jombang</td><td>Cabang ×3</td><td><span class="pill aktif">Aktif</span></td><td>15 Mar 2027</td></tr>
+      </table>
+      <p class="fine">Baris kuning &amp; merah adalah deteksi dini churn: sistem menyorot warung yang perlu Anda hubungi hari ini juga — sebelum mereka diam-diam berhenti.</p>
+    </div>
+  </section>
+
+  <!-- PRICING -->
+  <section>
+    <p class="kicker">Model Langganan</p>
+    <h2 class="sec">Harga yang Masuk Akal untuk Warung</h2>
+    <p class="sub">Prinsipnya: lebih murah dari satu kali gaji karyawan, lebih murah dari kerugian salah catat sebulan. Coba bandingkan mode bayarnya:</p>
+    <div class="toggle">
+      <button id="btnMonthly" class="active" onclick="setBilling('monthly')">Bulanan</button>
+      <button id="btnYearly" onclick="setBilling('yearly')">Tahunan · hemat 2 bulan</button>
+    </div>
+    <div class="prices">
+      <div class="price">
+        <h3>🆓 Trial</h3>
+        <div class="amt">Rp 0</div><div class="per">14 hari, semua fitur Pro</div>
+        <ul><li>1 warung, 1 HP kasir + 1 layar dapur</li><li>MenuSnap: foto buku menu</li><li>Kasir, dapur bersuara, laporan bos</li><li>Tanpa kartu kredit</li></ul>
+        <a class="cta" href="#penutup">Mulai Trial</a>
+      </div>
+      <div class="price pop">
+        <span class="popbadge">PALING DIPILIH ⭐</span>
+        <h3>🏪 Starter</h3>
+        <div class="amt" data-monthly="Rp 49 rb" data-yearly="Rp 490 rb">Rp 49 rb</div>
+        <div class="per" data-monthly="per warung / bulan" data-yearly="per warung / tahun (10 bulan saja)">per warung / bulan</div>
+        <ul><li>Semua modul inti kasir-dapur-bos</li><li>Kasbon digital + pengingat WA</li><li>Laporan tutup buku ke WA</li><li>2 perangkat terhubung</li></ul>
+        <a class="cta" href="#penutup">Pilih Starter</a>
+      </div>
+      <div class="price">
+        <h3>👑 Pro</h3>
+        <div class="amt" data-monthly="Rp 99 rb" data-yearly="Rp 990 rb">Rp 99 rb</div>
+        <div class="per" data-monthly="per warung / bulan" data-yearly="per warung / tahun (10 bulan saja)">per warung / bulan</div>
+        <ul><li>Semua fitur Starter</li><li>WARASAJI Meja (QR pesan pelanggan)</li><li>Stok &amp; HPP otomatis + peringatan</li><li>Perangkat tanpa batas wajar</li></ul>
+        <a class="cta" href="#penutup">Pilih Pro</a>
+      </div>
+      <div class="price">
+        <h3>🌿 Cabang</h3>
+        <div class="amt" data-monthly="Rp 249 rb" data-yearly="Rp 2,49 jt">Rp 249 rb</div>
+        <div class="per" data-monthly="per jaringan / bulan" data-yearly="per jaringan / tahun (10 bulan saja)">per jaringan / bulan</div>
+        <ul><li>Banyak cabang dalam satu akun</li><li>Menu &amp; laporan gabungan jaringan</li><li>Peran kasir/dapur per cabang</li><li>Dukungan prioritas</li></ul>
+        <a class="cta" href="#penutup">Hubungi Kami</a>
+      </div>
+    </div>
+    <p class="fine">Angka di atas adalah rancangan awal untuk diuji ke pasar — bukan harga final. Pembayaran awal: QRIS/transfer manual dicatat super-admin; payment gateway menyusul.</p>
+  </section>
+
+  <!-- ROADMAP -->
+  <section>
+    <p class="kicker">Rencana 90 Hari</p>
+    <h2 class="sec">Dari Prototipe ke Warung Berbayar Pertama</h2>
+    <div class="road">
+      <div class="phase p1"><h3>🌱 Hari 1–30 — Fondasi SaaS</h3><ul><li>Login anggota tenant (Supabase Auth)</li><li>Onboarding warung baru + isolasi data per tenant</li><li>MenuSnap v1 (input menu cepat dari foto/hasil ketik terbantu)</li><li>Clearance merek WARASAJI di DJKI</li></ul></div>
+      <div class="phase p2"><h3>🚀 Hari 31–60 — Platform &amp; Uang Masuk</h3><ul><li>Dashboard super-admin + tabel langganan</li><li>Trial 14 hari &amp; pengingat jatuh tempo</li><li>Pilot ke 5 warung (gratis bersyarat testimoni)</li><li>APK Android via Capacitor</li></ul></div>
+      <div class="phase p3"><h3>🌳 Hari 61–90 — Tumbuh</h3><ul><li>WARASAJI Meja (QR) + laporan WA tutup buku</li><li>Kasbon pintar &amp; stok/HPP</li><li>Warung berbayar pertama → ulasan &amp; referral antar-warung</li><li>Target metrik: activation &lt; 15 menit</li></ul></div>
+    </div>
+  </section>
+
+  <!-- CLOSING -->
+  <section id="penutup" class="closing">
+    <div style="font-size:2.4rem">🏪🔔📊</div>
+    <h2>“Klik di Kasir, Bunyi di Dapur, Omzet Terpantau”</h2>
+    <p>WARASAJI berhenti menjadi aplikasi untuk satu warung, dan tumbuh menjadi <b>Warung OS</b> yang Anda sewakan ke warung-warung Nusantara — lengkap dengan karyawan digitalnya, menu sulapnya, dan papan kendali bisnisnya di tangan Anda.</p>
+    <a class="next" href="#top" onclick="window.scrollTo({top:0,behavior:'smooth'});return false;">↑ Kembali ke Atas</a>
+  </section>
+
+  <footer>
+    WARASAJI • Konsep Warung OS — dokumen pendamping presentasi ini: <b>docs/Blueprint-Aplikasi-Warung.md</b> (v1.3)<br>
+    Semua nama warung, angka MRR, dan harga pada halaman ini adalah contoh rancangan untuk diuji ke pasar.
+  </footer>
+</div>
+
+<script>
+  function setBilling(mode){
+    document.getElementById('btnMonthly').classList.toggle('active', mode==='monthly');
+    document.getElementById('btnYearly').classList.toggle('active', mode==='yearly');
+    document.querySelectorAll('[data-monthly]').forEach(function(el){
+      el.textContent = mode==='monthly' ? el.getAttribute('data-monthly') : el.getAttribute('data-yearly');
+    });
+  }
+</script>
+</body>
+</html>

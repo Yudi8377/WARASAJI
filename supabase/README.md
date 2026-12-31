@@ -1,7 +1,7 @@
 # Supabase WARASAJI — Panduan Penyiapan
 
-Proyek target: **WARASAJI** (`titetbkhxtjbxkvewkmt`) —
-https://supabase.com/dashboard/project/titetbkhxtjbxkvewkmt
+Proyek target: **WARASAJI** (`tetitbkhxtjbxkvewkmt`) —
+https://supabase.com/dashboard/project/tetitbkhxtjbxkvewkmt
 
 ## Cara menerapkan skema
 
@@ -14,7 +14,7 @@ https://supabase.com/dashboard/project/titetbkhxtjbxkvewkmt
 
 ### Opsi B — Supabase CLI
 ```bash
-supabase link --project-ref titetbkhxtjbxkvewkmt
+supabase link --project-ref tetitbkhxtjbxkvewkmt
 supabase db push
 ```
 
@@ -25,18 +25,32 @@ supabase db push
 3. Jalankan `npm run dev` — badge di header akan berubah menjadi
    **“🟢 Supabase Live”** dan pesanan kasir tampil real-time di dapur.
 
-## Catatan keamanan (penting sebelum produksi publik)
-Migrasi awal memakai kebijakan RLS **permisif untuk anon** yang ditandai
-`demo_all` karena MVP masih memakai PIN lokal di aplikasi. Sebelum
-peluncuran publik:
-- aktifkan Supabase Auth (email/PIN),
-- hubungkan `profiles` ke `auth.users`,
-- ganti kebijakan `demo_all` menjadi kebijakan per-peran
-  (owner: semua, kasir: buat pesanan, dapur: ubah status).
+## Auth & RLS per tenant (migrasi 0003 — SUDAH DITERAPKAN)
+Seluruh kebijakan `demo_all` lama telah diganti di proyek WARASAJI:
+pengguna wajib login (Supabase Auth), dan hanya dapat mengakses data
+warung tempat ia menjadi anggota (`profiles.auth_id`). Paket langganan
+dapat dibaca publik; penulisan langganan hanya oleh super-admin.
 
-## Status koneksi saat dokumen dibuat
-Konektor Supabase yang terhubung ke sesi pengembangan hanya menampilkan
-proyek lain (`jarimatika 3D`), sehingga proyek WARASAJI di atas **belum
-bisa ditulis langsung dari sesi ini**. Skema disiapkan sebagai file agar
-bisa dijalankan sekali klik di SQL Editor, atau sambungkan kembali
-konektor dengan akun pemilik proyek WARASAJI.
+**Menjadikan akun Anda super-admin platform** (setelah akun terdaftar
+menjadi owner sebuah warung melalui layar "Daftar Warung Baru"):
+```sql
+update public.profiles
+set peran = 'platform_admin'
+where auth_id = (select id from auth.users where email = 'EMAIL_ANDA');
+```
+Super-admin otomatis diarahkan ke tab **Platform** saat login.
+
+**Menghubungkan anggota ke warung yang sudah ada** (mis. tenant demo):
+```sql
+update public.profiles
+set auth_id = (select id from auth.users where email = 'EMAIL_ANGGOTA')
+where warung_id = '<uuid-warung>' and peran = 'owner';
+```
+
+## Status koneksi (terverifikasi 31 Desember 2026)
+Proyek **WARASAJI** (`tetitbkhxtjbxkvewkmt`, region `ap-northeast-2`)
+berstatus **ACTIVE_HEALTHY** dan terlihat dari konektor Supabase.
+Skema sudah diterapkan dan terverifikasi: 11 tabel publik, kebijakan
+RLS `demo_all` aktif, Realtime untuk `orders`/`order_items`/`menus`,
+serta seed contoh, migrasi (2) langganan, dan migrasi (3) Auth/RLS per tenant (kebijakan `demo_all` sudah tidak ada) (1 warung demo, 3 kategori, 10 menu). Ganti data
+contoh tersebut dengan menu warung asli Anda sebelum produksi.

@@ -1,4 +1,4 @@
-export type Role = 'kasir' | 'dapur' | 'owner';
+export type Role = 'kasir' | 'dapur' | 'owner' | 'platform';
 export type OrderStatus = 'baru' | 'dimasak' | 'siap' | 'selesai' | 'batal';
 
 export interface Category {
@@ -166,4 +166,35 @@ export function elapsedLabel(createdAtIso: string, nowMs: number): string {
 
 export function elapsedMinutes(createdAtIso: string, nowMs: number): number {
   return Math.max(0, (nowMs - new Date(createdAtIso).getTime()) / 60000);
+}
+
+export interface Plan {
+  id: string;
+  nama: string;
+  deskripsi: string | null;
+  harga_bulan: number;
+  harga_tahun: number;
+  max_perangkat: number | null;
+  fitur: Record<string, unknown>;
+  urutan: number;
+}
+
+export interface Subscription {
+  id: string;
+  warung_id: string;
+  plan_id: string | null;
+  status: 'trial' | 'aktif' | 'jatuh_tempo' | 'nonaktif' | 'batal';
+  mulai_pada: string;
+  trial_berakhir_pada: string | null;
+  periode_berakhir_pada: string | null;
+  sumber: string;
+  catatan: string | null;
+  created_at: string;
+}
+
+export interface TenantWarung {
+  id: string;
+  nama: string;
+  slug: string | null;
+  is_active: boolean;
 }

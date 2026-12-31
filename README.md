@@ -22,6 +22,13 @@ dibungkus menjadi APK dengan Capacitor.
   berlaku di layar kasir.
 - **Pembayaran** — tunai dengan hitung kembalian otomatis, QRIS,
   kasbon, transfer.
+- **🗺️ Platform (super-admin)** — daftar tenant warung, paket langganan
+  (Starter/Pro/Cabang), status trial/aktif & tanggal berakhir, MRR,
+  dan pendaftaran warung baru oleh platform.
+- **📸 MenuSnap v1** — foto buku menu + tempel hasil OCR
+  (`Nama | Harga` per baris) menjadi menu digital sekaligus.
+- **🔐 Login tenant** — daftar warung baru (trial 14 hari) atau masuk;
+  data tiap warung terisolasi RLS per keanggotaan, super-admin ke tab Platform.
 - **Dua mode data**: Supabase (multi-device real-time) atau **Mode
   Demo Lokal** (localStorage + sinkron antar-tab) bila kunci Supabase
   belum diisi.

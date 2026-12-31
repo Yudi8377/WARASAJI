@@ -1,6 +1,6 @@
 # Blueprint Aplikasi Warung — Konsep, Nama & Rancangan Sistem
 
-> **Versi:** 1.1 — Tahap Konsep, nama dipilih: WARASAJI (clearance merek pending)  
+> **Versi:** 1.5 — Auth tenant + RLS per peran diterapkan • clearance merek pending  
 > **Tanggal:** 31 Desember 2026  
 > **Status:** Menunggu repo & proyek Supabase dari pemilik warung untuk tahap pengembangan
 
@@ -321,3 +321,78 @@ Printer struk Bluetooth 58mm (dapur & pelanggan) via plugin Flutter/Capacitor; Q
   3. Cek ketersediaan domain `.id`/`.com` dan username media sosial utama.
   4. Bila hasil pemeriksaan menunjukkan risiko keberatan yang tinggi, pertimbangkan nama cadangan **Sedaku** atau **Rasaji** sebelum logo/domain diproduksi massal.
 - Semua penyebutan nama aplikasi dalam dokumen ini selanjutnya merujuk pada **WARASAJI**.
+
+
+---
+
+## Adendum 2 — Model Bisnis: SaaS Multi-Tenant untuk Banyak Warung (31 Desember 2026)
+
+Klarifikasi pemilik produk: **belum memiliki warung, nama warung, menu, maupun harga sendiri.** WARASAJI dibangun sebagai **produk/platform** yang nantinya ditawarkan kepada banyak warung dengan sistem langganan — bukan aplikasi untuk satu warung milik pemilik platform.
+
+- **Setiap warung pelanggan = satu tenant** (`warungs.id`). Seluruh data tenant (menu, harga, pesanan, pembayaran, kasbon, stok) terisolasi dan tidak tercampur antar-warung; fondasi isolasinya adalah `warung_id` pada setiap tabel + RLS.
+- **Dua sisi pengguna:**
+  - *Sisi warung pelanggan:* owner warung + kasir + dapur mengelola warungnya sendiri (profil, menu & foto, harga, karyawan, pesanan, laporan).
+  - *Sisi platform (Anda):* super-admin mengelola tenant, paket langganan, masa trial, status aktif/nonaktif, dan perpanjangan.
+- **Data “Warung Contoh” + 10 menu seed** yang ada di Supabase saat ini adalah **tenant demo/etalase** untuk presentasi ke calon pelanggan dan pengujian — bukan data final. Data tersebut dapat dihapus/diriset sebelum WARASAJI dikomersialkan.
+- **Alur onboarding target:** warung mendaftar → masa trial → mengisi profil, menu, harga, dan foto sendiri → mengundang kasir/dapur → memakai HP kasir & dapur → berlangganan bulanan/tahunan.
+- **Yang sudah siap dari fondasi saat ini:** skema tenant-aware (`warung_id` di semua tabel inti), pemisahan peran kasir/dapur/owner per warung, Realtime per warung.
+- **Yang belum dibangun (tahap komersial):** Supabase Auth per anggota tenant, pemilihan tenant setelah login (fungsi `resolveWarungId()` saat ini hanya memilih warung pertama untuk demo), tabel `plans`/`subscriptions` (status trial/aktif/jatuh-tempo/nonaktif, batas fitur per paket bila perlu), dashboard super-admin platform, dan alur pembayaran langganan (manual QRIS/transfer lebih dulu, payment gateway menyusul).
+- Bagian dokumen mana pun yang berbunyi seolah-olah aplikasi ini hanya untuk warung milik pemilik platform (mis. “siapkan daftar menu Anda”) kini cukup dibaca sebagai **“siapkan oleh setiap warung pelanggan pada saat onboarding”**.
+
+
+---
+
+## Adendum 3 — Konsep Terbaik: WARASAJI sebagai “Warung OS” (31 Desember 2026)
+
+Pemosisian ulang: WARASAJI bukan sekadar aplikasi kasir, melainkan **Warung OS** — karyawan digital warung yang tidak pernah lupa pesanan, tidak pernah salah dengar, dan tidak pernah pulang. Nilai jualnya dibingkai sebagai “lebih murah dari satu kali gaji karyawan, lebih murah dari kerugian salah catat sebulan”.
+
+**Lima modul ekosistem:**
+1. **WARASAJI Kasir** — buku menu besar, kirim sekali ke dapur.
+2. **WARASAJI Dapur** — layar antrean timer warna + bunyi/TTS pesanan baru.
+3. **WARASAJI Bos** — omzet, terlaris, menu habis, tutup buku dari HP owner.
+4. **WARASAJI Meja** — QR pesan mandiri pelanggan (Fase 2).
+5. **WARASAJI Platform** — dashboard super-admin pemilik platform: daftar tenant, trial jatuh tempo, status langganan, MRR, dan deteksi dini warung yang berisiko berhenti (anti-churn).
+
+**Kejutan pembeda:**
+- **MenuSnap** — calon warung memotret buku menu kertas; nama & harga dibantu diekstrak menjadi menu digital. Onboarding target < 15 menit sampai pesanan pertama.
+- **Dapur Bersuara** — pesanan dibacakan (TTS) agar dapur tidak perlu menatap layar.
+- **Kasbon Pintar via WhatsApp** — catatan utang digital + pengingat sopan + rekap.
+- **Laporan Tutup Buku ke WA Bos** — ringkasan harian terkirim tiap tutup hari.
+- **Offline-first** untuk kasir/dapur lokal, sinkron otomatis saat online.
+
+**Hipotesis paket langganan (rancangan awal, untuk diuji ke pasar — bukan harga final):**
+- Trial 14 hari — Rp 0, semua fitur Pro, tanpa kartu kredit.
+- Starter — Rp 49 rb/warung/bulan (tahunan: Rp 490 rb).
+- Pro — Rp 99 rb/warung/bulan (tahunan: Rp 990 rb) — termasuk QR Meja, stok/HPP.
+- Cabang — Rp 249 rb/jaringan/bulan (tahunan: Rp 2,49 jt).
+Pembayaran tahap awal manual QRIS/transfer yang dicatat super-admin; payment gateway menyusul.
+
+**Metrik kunci:** *activation* (warung mencapai pesanan pertama < 15 menit), warung aktif mingguan, MRR langganan, dan konversi trial→berbayar.
+
+**Roadmap 90 hari:** (1) fondasi SaaS — auth tenant, onboarding, MenuSnap v1, clearance merek; (2) Platform + langganan manual, pilot 5 warung, APK Capacitor; (3) QR Meja, laporan WA, kasbon/stok, warung berbayar pertama sebagai bukti & referral.
+
+Presentasi visual konsep ini: `WARASAJI-Konsep-Presentasi.html`.
+
+
+---
+
+## Adendum 4 — Kemajuan Implementasi (31 Desember 2026)
+
+- **Logo resmi disahkan pemilik:** berkas `logo 1.png` yang dikirim pemilik identik (hash sama) dengan logo Nusantara terpilih sebelumnya (tiga atap gonjong dari huruf A, matahari-uap, pita tenun). Logo ini adalah master resmi di `assets/branding/warasaji-logo-nusantara.png` beserta turunannya (ikon aplikasi, wordmark, transparan, monokrom).
+- **Migrasi Supabase (2) diterapkan:** `0002_langganan_platform.sql` — tabel `plans` & `subscriptions`, peran profil `platform_admin`, kolom `auth_id`, `slug`/`is_active` pada warungs, index satu langganan berjalan per warung, RLS demo, dan seed paket Starter/Pro/Cabang. Tenant demo (Warung Contoh) memiliki trial Pro 14 hari sebagai contoh.
+- **Tab Platform (super-admin) v1** di aplikasi: statistik tenant/langganan/MRR, daftar warung + status + tanggal berakhir, kartu paket, dan formulir pendaftaran warung baru (membuat warung + profil owner + langganan trial/aktif).
+- **MenuSnap v1** di tab Owner: unggah foto buku menu sebagai bukti visual, tempel/ketik hasil bacaan OCR satu baris per menu (`Nama | Harga`), pratinjau hasil parsing, lalu impor massal menjadi menu digital.
+- **Tahap berikutnya:** Supabase Auth anggota tenant + pemilihan tenant pasca-login, pengetatan RLS per peran (menggantikan `demo_all`), pengingat jatuh tempo/jatuh-tempo otomatis, lalu QR Meja & laporan WA.
+
+
+---
+
+## Adendum 5 — Auth Tenant & RLS per Peran Diterapkan (31 Desember 2026)
+
+- **Migrasi Supabase (3) `0003_auth_rls.sql` diterapkan:** kebijakan permisif `demo_all` dihapus dari semua tabel dan diganti 25 kebijakan berbasis keanggotaan — anggota hanya dapat mengakses data warungnya sendiri (`current_warung_ids()`), super-admin platform (`peran='platform_admin'`) mengakses semua tenant, `plans` dapat dibaca publik untuk layar daftar, dan penulisan `subscriptions` hanya oleh platform.
+- **RPC `register_tenant`** (SECURITY DEFINER, hanya untuk pengguna login) membuat warung + profil owner + langganan (trial 14 hari / aktif) dalam satu transaksi — dipakai layar “Daftar Warung Baru”, sehingga pendaftaran mandiri aman dari celah RLS.
+- **Aplikasi:** dalam mode Supabase, pengguna wajib **masuk** (email/password) atau **daftar warung baru**; konteks tenant diambil dari `profiles.auth_id` pengguna (`resolveUserContext`), super-admin otomatis diarahkan ke tab Platform, dan tersedia tombol keluar. Mode Demo Lokal tetap berfungsi bila env Supabase kosong (pengembangan).
+- **Mengaktifkan super-admin:** setelah akun Anda terdaftar sebagai owner sebuah warung, jalankan di SQL Editor:
+  `update public.profiles set peran='platform_admin' where auth_id = (select id from auth.users where email = 'email@anda');`
+  (Detail ada di `supabase/README.md`.)
+- **Tahap berikutnya:** undang kasir/dapur sebagai anggota tenant (tautan `auth_id` oleh owner/super-admin), aksi langganan dari Platform (perpanjang/aktifkan/nonaktifkan), pemeriksaan Supabase Email Confirmation di Settings bila pendaftaran meminta konfirmasi, lalu QR Meja & laporan WA.

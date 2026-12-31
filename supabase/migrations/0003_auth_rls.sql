@@ -2,6 +2,8 @@
 -- WARASAJI — Migrasi (3): Supabase Auth + RLS per peran/tenant
 -- Menggantikan kebijakan permisif `demo_all` (migrasi 0001/0002)
 -- dengan kebijakan berbasis keanggotaan warung (profiles.auth_id).
+-- IDEMPOTEN: file ini aman dijalankan ulang di SQL Editor
+-- (setiap CREATE POLICY didahului DROP POLICY IF EXISTS).
 -- Super-admin platform: profiles.peran = 'platform_admin'.
 -- ============================================================
 
@@ -36,21 +38,26 @@ begin
 end $$;
 
 -- ---------- warungs (tenant) ----------
+drop policy if exists warungs_select_member on public.warungs;
 create policy warungs_select_member on public.warungs
   for select to authenticated
   using (public.is_platform_admin() or id in (select public.current_warung_ids()));
+drop policy if exists warungs_update_member on public.warungs;
 create policy warungs_update_member on public.warungs
   for update to authenticated
   using (public.is_platform_admin() or id in (select public.current_warung_ids()))
   with check (public.is_platform_admin() or id in (select public.current_warung_ids()));
+drop policy if exists warungs_insert_platform on public.warungs;
 create policy warungs_insert_platform on public.warungs
   for insert to authenticated
   with check (public.is_platform_admin());
+drop policy if exists warungs_delete_platform on public.warungs;
 create policy warungs_delete_platform on public.warungs
   for delete to authenticated
   using (public.is_platform_admin());
 
 -- ---------- profiles (anggota) ----------
+drop policy if exists profiles_select_member on public.profiles;
 create policy profiles_select_member on public.profiles
   for select to authenticated
   using (
@@ -58,44 +65,53 @@ create policy profiles_select_member on public.profiles
     or auth_id = auth.uid()
     or warung_id in (select public.current_warung_ids())
   );
+drop policy if exists profiles_insert_self_or_platform on public.profiles;
 create policy profiles_insert_self_or_platform on public.profiles
   for insert to authenticated
   with check (public.is_platform_admin() or auth_id = auth.uid());
+drop policy if exists profiles_update_self_or_platform on public.profiles;
 create policy profiles_update_self_or_platform on public.profiles
   for update to authenticated
   using (public.is_platform_admin() or auth_id = auth.uid())
   with check (public.is_platform_admin() or auth_id = auth.uid());
+drop policy if exists profiles_delete_platform on public.profiles;
 create policy profiles_delete_platform on public.profiles
   for delete to authenticated
   using (public.is_platform_admin());
 
 -- ---------- Tabel milik tenant (warung_id langsung) ----------
+drop policy if exists categories_tenant_all on public.categories;
 create policy categories_tenant_all on public.categories
   for all to authenticated
   using (public.is_platform_admin() or warung_id in (select public.current_warung_ids()))
   with check (public.is_platform_admin() or warung_id in (select public.current_warung_ids()));
 
+drop policy if exists menus_tenant_all on public.menus;
 create policy menus_tenant_all on public.menus
   for all to authenticated
   using (public.is_platform_admin() or warung_id in (select public.current_warung_ids()))
   with check (public.is_platform_admin() or warung_id in (select public.current_warung_ids()));
 
+drop policy if exists ingredients_tenant_all on public.ingredients;
 create policy ingredients_tenant_all on public.ingredients
   for all to authenticated
   using (public.is_platform_admin() or warung_id in (select public.current_warung_ids()))
   with check (public.is_platform_admin() or warung_id in (select public.current_warung_ids()));
 
+drop policy if exists orders_tenant_all on public.orders;
 create policy orders_tenant_all on public.orders
   for all to authenticated
   using (public.is_platform_admin() or warung_id in (select public.current_warung_ids()))
   with check (public.is_platform_admin() or warung_id in (select public.current_warung_ids()));
 
+drop policy if exists kasbon_tenant_all on public.kasbon;
 create policy kasbon_tenant_all on public.kasbon
   for all to authenticated
   using (public.is_platform_admin() or warung_id in (select public.current_warung_ids()))
   with check (public.is_platform_admin() or warung_id in (select public.current_warung_ids()));
 
 -- ---------- Tabel turunan (lewat induk milik tenant) ----------
+drop policy if exists menu_options_tenant_all on public.menu_options;
 create policy menu_options_tenant_all on public.menu_options
   for all to authenticated
   using (
@@ -107,6 +123,7 @@ create policy menu_options_tenant_all on public.menu_options
     or exists (select 1 from public.menus m where m.id = menu_id)
   );
 
+drop policy if exists menu_resep_tenant_all on public.menu_resep;
 create policy menu_resep_tenant_all on public.menu_resep
   for all to authenticated
   using (
@@ -118,6 +135,7 @@ create policy menu_resep_tenant_all on public.menu_resep
     or exists (select 1 from public.menus m where m.id = menu_resep.menu_id)
   );
 
+drop policy if exists order_items_tenant_all on public.order_items;
 create policy order_items_tenant_all on public.order_items
   for all to authenticated
   using (
@@ -129,6 +147,7 @@ create policy order_items_tenant_all on public.order_items
     or exists (select 1 from public.orders o where o.id = order_id)
   );
 
+drop policy if exists payments_tenant_all on public.payments;
 create policy payments_tenant_all on public.payments
   for all to authenticated
   using (
@@ -141,32 +160,40 @@ create policy payments_tenant_all on public.payments
   );
 
 -- ---------- plans: baca publik, tulis hanya platform ----------
+drop policy if exists plans_select_public on public.plans;
 create policy plans_select_public on public.plans
   for select to anon, authenticated
   using (true);
+drop policy if exists plans_write_platform on public.plans;
 create policy plans_write_platform on public.plans
   for insert to authenticated
   with check (public.is_platform_admin());
+drop policy if exists plans_update_platform on public.plans;
 create policy plans_update_platform on public.plans
   for update to authenticated
   using (public.is_platform_admin()) with check (public.is_platform_admin());
+drop policy if exists plans_delete_platform on public.plans;
 create policy plans_delete_platform on public.plans
   for delete to authenticated
   using (public.is_platform_admin());
 
 -- ---------- subscriptions: baca milik sendiri/platform, tulis platform ----------
+drop policy if exists subscriptions_select_own on public.subscriptions;
 create policy subscriptions_select_own on public.subscriptions
   for select to authenticated
   using (
     public.is_platform_admin()
     or warung_id in (select public.current_warung_ids())
   );
+drop policy if exists subscriptions_write_platform on public.subscriptions;
 create policy subscriptions_write_platform on public.subscriptions
   for insert to authenticated
   with check (public.is_platform_admin());
+drop policy if exists subscriptions_update_platform on public.subscriptions;
 create policy subscriptions_update_platform on public.subscriptions
   for update to authenticated
   using (public.is_platform_admin()) with check (public.is_platform_admin());
+drop policy if exists subscriptions_delete_platform on public.subscriptions;
 create policy subscriptions_delete_platform on public.subscriptions
   for delete to authenticated
   using (public.is_platform_admin());

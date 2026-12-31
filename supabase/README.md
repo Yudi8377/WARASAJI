@@ -40,6 +40,12 @@ where auth_id = (select id from auth.users where email = 'EMAIL_ANDA');
 ```
 Super-admin otomatis diarahkan ke tab **Platform** saat login.
 
+> **⚠️ Jangan menjalankan ulang migrasi 0001/0002 di proyek yang sudah live**
+> (sudah terpasang 0001–0003): seed di dalamnya membuat tenant demo
+> duplikat dan policy `demo_all` yang permisif hidup lagi. Pemasangan
+> dari nol cukup sekali berurutan 0001 → 0002 → 0003; file 0003 kini
+> idempoten sehingga aman dijalankan ulang bila perlu.
+
 **Menghubungkan anggota ke warung yang sudah ada** (mis. tenant demo):
 ```sql
 update public.profiles

@@ -1,6 +1,6 @@
 # Blueprint Aplikasi Warung — Konsep, Nama & Rancangan Sistem
 
-> **Versi:** 1.5 — Auth tenant + RLS per peran diterapkan • clearance merek pending  
+> **Versi:** 1.8 — Skenario 1 HP pemilik + Buku Menu cetak ber-QR • clearance merek pending
 > **Tanggal:** 31 Desember 2026  
 > **Status:** Menunggu repo & proyek Supabase dari pemilik warung untuk tahap pengembangan
 
@@ -396,3 +396,40 @@ Presentasi visual konsep ini: `WARASAJI-Konsep-Presentasi.html`.
   `update public.profiles set peran='platform_admin' where auth_id = (select id from auth.users where email = 'email@anda');`
   (Detail ada di `supabase/README.md`.)
 - **Tahap berikutnya:** undang kasir/dapur sebagai anggota tenant (tautan `auth_id` oleh owner/super-admin), aksi langganan dari Platform (perpanjang/aktifkan/nonaktifkan), pemeriksaan Supabase Email Confirmation di Settings bila pendaftaran meminta konfirmasi, lalu QR Meja & laporan WA.
+
+
+---
+
+## Adendum 6 — Empat Aplikasi Terpisah (31 Desember 2026)
+
+- Aplikasi kini dapat dibuka sebagai halaman terpisah (routing pathname, satu build):
+  - `/` — **Hub** pemilih aplikasi.
+  - `/menu` — **Menu Pelanggan** (QR meja): pilih meja, kategori, keranjang, pesan → masuk dapur; mode Kelola Menu untuk pemilik yang login.
+  - `/kasir` — **Kasir** mandiri: buku menu besar, modal opsi (qty/pedas/catatan), keranjang, kirim ke dapur, terima pembayaran.
+  - `/dapur` — **Dapur** mandiri: tiket gelap layar-penuh, timer berwarna + bunyi, filter stasiun Dapur/Bar.
+  - `/admin` — **Dashboard Admin (Platform)**: statistik tenant/MRR, tabel warung dengan aksi perpanjang 30 hari / trial 14 hari / aktif-nonaktifkan, kartu paket, formulir daftar warung.
+  - `/app` — aplikasi lengkap 4-tab sebelumnya (termasuk MenuSnap & laporan Owner).
+- **Migrasi (4) `0004_menu_publik.sql` diterapkan:** akses anon terbatas ke menu publik (policy `*_select_public` untuk warung/kategori/menu aktif) dan RPC `place_public_order` (SECURITY DEFINER) yang memvalidasi menu + menghitung total dari harga database — pesan dari pelanggan tidak bisa memanipulasi harga. Terverifikasi end-to-end via REST sebagai anon (pesanan uji A-001 terkirim lalu dibersihkan).
+- Berkas baru: `src/lib/useWarungData.ts` (hook data bersama, Supabase Live + Demo Lokal), `src/apps/{HubPage,MenuApp,KasirApp,DapurApp,AdminApp,LoginGate}.tsx`; aplikasi lengkap lama menjadi `src/apps/MainApp.tsx`.
+- **Tahap berikutnya:** QR Meja sungguhan (cetak kode per meja mengarah ke `/menu?meja=N&warung=slug`), undang anggota (kasir/dapur) oleh owner, pengingat/penagihan langganan via WA, lalu laporan tutup buku ke WA bos.
+
+
+---
+
+## Adendum 7 — Cetak QR Meja & Klarifikasi QRIS (31 Desember 2026)
+
+- **Klarifikasi penting:** “Cetak QR” = **QR Meja untuk pemesanan** (pelanggan pindai → menu terbuka di meja itu → pesanan ke dapur). Ini **bukan** sistem pembayaran. **QRIS pembayaran** adalah jalur terpisah: QRIS dinamis per transaksi lewat payment gateway (akun Midtrans/Xendit), webhook menandai lunas otomatis. Saat ini pembayaran tetap lewat kasir (tunai/QRIS/kasbon/transfer tercatat manual); QRIS dinamis menyusul bila kredensial gateway tersedia.
+- **Fitur baru di Menu → Kelola Menu → “🖨️ Cetak QR Meja”:** atur jumlah meja (1–50), kartu QR per meja digenerate lokal (library `qrcode`) berisi tautan `/menu?warung=<slug>&meja=<n>`, lalu cetak dengan `@media print` (2 kolom kartu A4, logo WARASAJI + nama warung + nomor meja). Hook kini juga menerima `?warung=<uuid>` sebagai cadangan slug.
+- **Catatan produksi:** QR berisi origin aplikasi saat dicetak — untuk rilis sungguhan cetak ulang dari domain produksi WARASAJI agar tautan abadi.
+- **Tahap berikutnya:** undang anggota oleh owner, QRIS dinamis via gateway (butuh kredensial), laporan tutup buku WA, deteksi churn.
+
+
+---
+
+## Adendum 8 — Skenario Satu HP Pemilik & Buku Menu Cetak (31 Desember 2026)
+
+- **Asumsi perangkat:** pemilik hanya memiliki **1 HP** (tanpa tablet/kasir terpisah). Arsitektur tetap berjalan karena QR hanyalah tautan; otaknya di cloud Supabase dan HP pelanggan yang memindai.
+- **Peran perangkat:** (1) **HP pelanggan** — memindai QR tent meja (`/menu?warung=slug&meja=N`, meja terkunci) atau QR buku (`/menu?warung=slug`, meja dipilih pelanggan), memesan via RPC publik; (2) **1 HP pemilik** — pusat kendali: layar Dapur untuk menerima & memasak (bunyi realtime), tab Kasir di `/app` untuk pembayaran & input pesanan lisan. HP boleh terkunci — pesanan tersimpan di cloud dan tampil saat dibuka (bunyi hanya saat aplikasi terbuka).
+- **Tanpa QR pun jalan:** pelanggan tanpa HP/pesan lisan diinput pemilik lewat Kasir dengan nomor meja yang sama.
+- **Fitur baru — Cetak Buku Menu** (`/menu` → Kelola Menu → 📖 Cetak Buku Menu): sampul logo + QR warung, satu halaman per kategori (emoji, nama, deskripsi, harga, penanda HABIS), halaman belakang QR + instruksi. Harga cetak bisa basi — menu digital adalah sumber kebenaran; cetak ulang bila harga berubah. Rekomendasi fisik: tent card QR per meja (wajib) + buku cetak sebagai katalog (1 buku bisa dibagi, nomor meja diinput pelanggan).
+- **Batasan jujur:** butuh internet di kedua sisi (sarankan WiFi warung), pembayaran tetap di kasir/QRIS statis (QRIS dinamis = gateway, fase lanjut), notifikasi saat HP pemilik terkunci (push/WA) = fase lanjut.

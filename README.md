@@ -91,3 +91,15 @@ Semua berkas di `assets/branding/`.
 
 React 19 + TypeScript + Vite · Supabase (Postgres, Realtime, Storage) ·
 PWA siap Capacitor untuk Android.
+
+
+## Halaman Aplikasi Terpisah
+
+| Alamat | Aplikasi | Untuk siapa |
+|---|---|---|
+| `/` | Hub pemilih aplikasi | semua |
+| `/menu` | Menu Pelanggan (QR meja) | pelanggan, tanpa login |
+| `/kasir` | Kasir | kasir warung (login anggota) |
+| `/dapur` | Dapur | juru masak (login anggota) |
+| `/admin` | Dashboard Admin Platform | super-admin |
+| `/app` | Aplikasi lengkap 4-tab + MenuSnap | semua peran |

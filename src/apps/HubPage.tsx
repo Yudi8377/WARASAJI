@@ -1,0 +1,75 @@
+import { supabase } from '../lib/supabase';
+
+const APPS = [
+  {
+    href: '/menu',
+    icon: '🍽️',
+    title: 'Menu Pelanggan',
+    desc: 'Menu digital untuk meja pelanggan. Pelanggan memilih menu, pesanannya langsung masuk ke dapur.',
+    tag: 'Untuk pelanggan • tanpa login',
+  },
+  {
+    href: '/kasir',
+    icon: '🧾',
+    title: 'Kasir',
+    desc: 'Buku menu besar untuk kasir: buat pesanan per meja, kirim ke dapur, lalu terima pembayaran.',
+    tag: 'Untuk kasir warung',
+  },
+  {
+    href: '/dapur',
+    icon: '👨‍🍳',
+    title: 'Dapur',
+    desc: 'Layar dapur dengan tiket pesanan besar, timer berwarna, dan bunyi pesanan baru.',
+    tag: 'Untuk juru masak',
+  },
+  {
+    href: '/admin',
+    icon: '🗺️',
+    title: 'Dashboard Admin',
+    desc: 'Panel platform: kelola warung tenant, paket langganan, masa trial, dan MRR WARASAJI.',
+    tag: 'Khusus super-admin',
+  },
+];
+
+export default function HubPage() {
+  return (
+    <div className="app hub-wrap">
+      <header className="hub-head">
+        <img className="hub-logo" src="/brand/warasaji-logo-nusantara.png" alt="Logo WARASAJI" />
+        <h1>WARASAJI</h1>
+        <p className="hub-tagline">Klik di Kasir • Bunyi di Dapur • Omzet Terpantau</p>
+        <p className="hub-sub">
+          Warung OS untuk warung-warung Nusantara. Pilih aplikasi yang ingin Anda buka:
+        </p>
+        <span className={`mode-badge ${supabase ? 'live' : ''}`}>
+          {supabase ? '🟢 Supabase Live' : '🟠 Mode Demo Lokal'}
+        </span>
+      </header>
+
+      <main className="hub-grid">
+        {APPS.map((a) => (
+          <a key={a.href} className="hub-card" href={a.href}>
+            <span className="hub-card-icon" aria-hidden>{a.icon}</span>
+            <span className="hub-card-tag">{a.tag}</span>
+            <h2>{a.title}</h2>
+            <p>{a.desc}</p>
+            <span className="hub-open">Buka aplikasi →</span>
+          </a>
+        ))}
+      </main>
+
+      <a className="hub-wide" href="/app">
+        <span className="hub-card-icon" aria-hidden>📱</span>
+        <span>
+          <strong>Aplikasi Lengkap (semua tab)</strong>
+          <small>Kasir • Dapur • Owner (MenuSnap & laporan) • Platform — dalam satu aplikasi, plus login & pendaftaran warung.</small>
+        </span>
+        <span className="hub-open">Buka →</span>
+      </a>
+
+      <footer className="hub-foot">
+        WARASAJI Warung OS — platform langganan multi-tenant untuk warung Indonesia.
+      </footer>
+    </div>
+  );
+}

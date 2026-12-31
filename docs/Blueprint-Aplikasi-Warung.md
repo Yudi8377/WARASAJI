@@ -498,3 +498,19 @@ Presentasi visual konsep ini: `WARASAJI-Konsep-Presentasi.html`.
 - **Database (migrasi 0008 terpasang live):** `ingredients` + kolom `harga_satuan`; tabel baru `karyawan`, `kasbon_karyawan`, `pelanggan`, `pembelian` (RLS tenant per peran); **trigger `kurangi_stok_item`** memotong stok bahan sesuai resep setiap pesanan masuk (QR maupun kasir). Seed demo: 7 bahan, 12 baris resep untuk 5 menu, 3 karyawan, 2 pelanggan.
 - **Gating di aplikasi:** hook `useWarungData` mengekspos `paketAktif` & `punyaFitur(key)` dari langganan×paket (mode lokal: paket tersimpan, default Pro); halaman Manajemen menyediakan **simulator pratinjau paket** agar pemilik bisa melihat efek naik/turun paket (hanya memengaruhi tampilan, bukan tagihan).
 - **Verifikasi live:** promo `place_public_order` 2× Nasi Goreng Spesial mengurangi Beras 50→49,5 kg, Ayam 8→7,8 kg, Telur & Minyak sesuai resep; data uji dibersihkan. Semua 8 rute (termasuk `/kelola`) terverifikasi 200 pada build root.
+
+---
+
+## Adendum 15 — Pemisahan Dashboard Warung vs Platform Console (31 Desember 2026)
+
+- **Keputusan:** item 🗺️ Platform **tidak perlu** tampil di dashboard/aplikasi warung. Platform adalah wilayah super-admin, bukan tenant.
+- **Hub publik:** kartu Dashboard Admin dihapus dari tampilan umum; kartu itu hanya muncul bila sesi login terbukti berprofil `platform_admin` (pengecekan sesi saat Hub dimuat). Pengguna warung biasa tidak lagi melihatnya.
+- **Aplikasi Lengkap (`/app`):** tombol tab 🗺️ Platform hanya dirender untuk `platform_admin`; tab tersebut kini hanya cuplikan ringkasan + tautan ke Konsol, bukan tempat pengelolaan penuh.
+- **`/admin` dibangun ulang menjadi WARASAJI Platform Console (enterprise system management)** dengan layout konsol tersendiri (sidebar gelap) dan 5 menu:
+  - **Ringkasan:** statistik tenant, MRR & MRR per paket, ARR kasar, grafik registrasi 14 hari, daftar “perlu perhatian” (berakhir ≤7 hari, risiko churn).
+  - **Warung & Tenant:** pencarian + filter status, tabel tenant dengan aksi (perpanjang +30 hari, trial 14 hari, aktif/nonaktifkan warung), detail tim per warung (klik baris), formulir daftarkan warung baru (termasuk email pemilik untuk klaim login).
+  - **Langganan & Billing:** tabel langganan dengan ganti paket langsung, perpanjang/aktifkan/nonaktifkan, dan tombol jalankan kedaluwarsa sekarang.
+  - **Paket & Harga:** edit harga bulanan/tahunan & deskripsi paket langsung dari konsol (tersimpan ke `plans`), ringkasan fitur per paket.
+  - **Sistem & Kesehatan:** total pesanan, pesanan/pembayaran hari ini, total akun tim, pemeliharaan kedaluwarsa, kartu keamanan/layanan (RLS, Realtime, Auth, migrasi), tautan Supabase Dashboard.
+- **Alias rute `/console`** menuju konsol yang sama (`/console` dan `/admin`); folder fisik `console/` ikut dibuat pasca-build untuk hosting statis.
+- Akses tetap dijaga: tanpa login → LoginGate “Platform Console”; login non-platform_admin → kartu Akses Terbatas yang mengarahkan kembali ke Hub Warung. Semua rute terverifikasi 200.

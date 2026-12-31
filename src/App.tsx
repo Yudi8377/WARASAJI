@@ -24,7 +24,7 @@ export default function App() {
   if (path.startsWith('/menu')) return <MenuApp />;
   if (path.startsWith('/kasir')) return <KasirApp />;
   if (path.startsWith('/dapur')) return <DapurApp />;
-  if (path.startsWith('/admin')) return <AdminApp />;
+  if (path.startsWith('/admin') || path.startsWith('/console')) return <AdminApp />;
   if (path.startsWith('/bos')) return <BosApp />;
   if (path.startsWith('/kelola')) return <KelolaApp />;
   if (path.startsWith('/app')) return <MainApp />;

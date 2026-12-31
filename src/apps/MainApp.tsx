@@ -76,6 +76,7 @@ function parseSnapLines(text: string): SnapRow[] {
 
 export default function App() {
   const [role, setRole] = useState<Role>('kasir');
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [warungId, setWarungId] = useState<string | null>(null);
@@ -236,7 +237,7 @@ export default function App() {
           return;
         }
         const ctx = await resolveUserContext();
-        if (ctx.peran === 'platform_admin') setRole('platform');
+        if (ctx.peran === 'platform_admin') { setIsPlatformAdmin(true); setRole('platform'); }
         const wId = ctx.warungId;
         if (!alive) return;
         if (wId) {
@@ -250,7 +251,7 @@ export default function App() {
             .subscribe();
         } else {
           setNotice(
-            'Akun Anda belum terhubung ke warung mana pun. Super-admin dapat mendaftarkan warung dari tab Platform, atau daftar warung baru lewat layar masuk.',
+            'Akun Anda belum terhubung ke warung mana pun. Super-admin mengelola tenant dari Konsol Platform (/admin), atau daftar warung baru lewat layar masuk.',
           );
         }
       } else {
@@ -761,7 +762,7 @@ export default function App() {
           👨‍🍳 Dapur {kitchenOrders.length > 0 && <span className="count">{kitchenOrders.length}</span>}
         </button>
         <button className={role === 'owner' ? 'active' : ''} onClick={() => setRole('owner')}>📊 Owner</button>
-        <button className={role === 'platform' ? 'active' : ''} onClick={() => setRole('platform')}>🗺️ Platform</button>
+        {isPlatformAdmin && (<button className={role === 'platform' ? 'active' : ''} onClick={() => setRole('platform')}>🗺️ Platform</button>)}
       </nav>
 
       {notice && <div className="notice">{notice}</div>}
@@ -1125,6 +1126,10 @@ export default function App() {
 
       {!loading && role === 'platform' && (
         <main className="owner-view">
+          <div className="notice">
+            🗺️ Ringkasan tenant di tab ini hanya cuplikan. Kelola penuh (billing, paket, sistem) ada di{' '}
+            <a href={`${import.meta.env.BASE_URL}admin`}><strong>WARASAJI Platform Console →</strong></a>
+          </div>
           <div className="stat-grid">
             <div className="stat-card"><span>Warung terdaftar</span><strong>{platformTenants.length}</strong></div>
             <div className="stat-card"><span>Langganan aktif</span><strong>{platformStats.aktif}</strong></div>

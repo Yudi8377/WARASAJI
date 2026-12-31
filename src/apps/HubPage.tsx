@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 
-const APPS = [
+interface HubApp { href: string; icon: string; title: string; desc: string; tag: string; adminOnly?: boolean }
+const APPS: HubApp[] = [
   {
     href: `${import.meta.env.BASE_URL}menu`,
     icon: '🍽️',
@@ -41,11 +43,25 @@ const APPS = [
     icon: '🗺️',
     title: 'Dashboard Admin',
     desc: 'Panel platform: kelola warung tenant, paket langganan, masa trial, dan MRR WARASAJI.',
-    tag: 'Khusus super-admin',
+    tag: 'Platform Console — khusus super-admin',
+    adminOnly: true,
   },
 ];
 
 export default function HubPage() {
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  useEffect(() => {
+    if (!supabase) return;
+    let alive = true;
+    void (async () => {
+      const { data } = await supabase.auth.getSession();
+      const uid = data.session?.user?.id;
+      if (!uid || !alive) return;
+      const { data: prof } = await supabase.from('profiles').select('peran').eq('auth_id', uid).maybeSingle();
+      if (alive) setIsPlatformAdmin((prof as { peran?: string } | null)?.peran === 'platform_admin');
+    })();
+    return () => { alive = false; };
+  }, []);
   return (
     <div className="app hub-wrap">
       <header className="hub-head">
@@ -61,7 +77,7 @@ export default function HubPage() {
       </header>
 
       <main className="hub-grid">
-        {APPS.map((a) => (
+        {APPS.filter((a) => !a.adminOnly || isPlatformAdmin).map((a) => (
           <a key={a.href} className="hub-card" href={a.href}>
             <span className="hub-card-icon" aria-hidden>{a.icon}</span>
             <span className="hub-card-tag">{a.tag}</span>

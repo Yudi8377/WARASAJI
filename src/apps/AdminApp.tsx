@@ -16,7 +16,7 @@ const endOf = (s: Subscription | undefined) => s?.periode_berakhir_pada ?? s?.tr
 
 export default function AdminApp() {
   const d = useWarungData();
-  const [form, setForm] = useState({ namaWarung: '', namaOwner: '', planId: '', trial: true });
+  const [form, setForm] = useState({ namaWarung: '', namaOwner: '', emailOwner: '', planId: '', trial: true });
   const [busy, setBusy] = useState(false);
 
   const demoSubs: Subscription[] = useMemo(
@@ -215,6 +215,7 @@ export default function AdminApp() {
       warung_id: warung.id,
       nama: form.namaOwner.trim() || 'Owner',
       peran: 'owner',
+      email: form.emailOwner.trim() ? form.emailOwner.trim().toLowerCase() : null,
     });
     if (pErr) {
       setBusy(false);
@@ -236,7 +237,7 @@ export default function AdminApp() {
       return;
     }
     d.flash(`✅ Warung “${form.namaWarung.trim()}” terdaftar (slug: ${slug}).`);
-    setForm({ namaWarung: '', namaOwner: '', planId: '', trial: true });
+    setForm({ namaWarung: '', namaOwner: '', emailOwner: '', planId: '', trial: true });
     await d.reload();
   }
 
@@ -364,6 +365,10 @@ export default function AdminApp() {
             <input value={form.namaOwner} onChange={(e) => setForm({ ...form, namaOwner: e.target.value })} placeholder="Nama pemilik" />
           </label>
           <label>
+            Email pemilik (untuk login & klaim warung)
+            <input type="email" value={form.emailOwner} onChange={(e) => setForm({ ...form, emailOwner: e.target.value })} placeholder="mis. bu.tini@email.com" />
+          </label>
+          <label>
             Paket awal
             <select value={form.planId} onChange={(e) => setForm({ ...form, planId: e.target.value })}>
               <option value="">Pilih paket…</option>
@@ -381,7 +386,7 @@ export default function AdminApp() {
           </button>
         </form>
         <p className="mnu-admin-note">
-          Akun login pemilik dibuat lewat “Daftar Warung Baru” di <a href={`${import.meta.env.BASE_URL}app`}>Aplikasi Lengkap</a>, lalu tautkan
+          Pemilik mendaftar/masuk dengan email yang sama persis seperti di atas — profilnya otomatis tertaut (klaim) saat login pertama. Akun login juga bisa dibuat lewat “Daftar Warung Baru” di <a href={`${import.meta.env.BASE_URL}app`}>Aplikasi Lengkap</a>, lalu tautkan
           <code> auth_id</code>-nya ke profil warung ini (lihat <code>supabase/README.md</code>).
         </p>
       </section>

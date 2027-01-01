@@ -108,6 +108,7 @@ export default function App() {
   const [tenants, setTenants] = useState<TenantWarung[]>([]);
   const [tenantForm, setTenantForm] = useState({ namaWarung: '', namaOwner: '', planId: '', trial: true });
   const [snapText, setSnapText] = useState('');
+  const [snapOcrMsg, setSnapOcrMsg] = useState('');
   const [snapPhoto, setSnapPhoto] = useState<string | null>(null);
   const [snapCategory, setSnapCategory] = useState('');
   const [sessionUser, setSessionUser] = useState<User | null>(null);
@@ -517,6 +518,35 @@ export default function App() {
     }
     setNewMenu({ nama: '', harga: '', kategori_id: '', emoji: '🍽️' });
     setNotice('Menu baru ditambahkan.');
+  }
+
+
+  /** OCR foto buku menu langsung di browser (Tesseract.js dari CDN saat dibutuhkan). */
+  async function ocrFotoMenu() {
+    if (!snapPhoto) return;
+    setSnapOcrMsg('🔎 Membaca teks dari foto… (OCR lokal di browser, bisa beberapa detik)');
+    try {
+      const w = window as unknown as { Tesseract?: { recognize: (img: string, lang: string) => Promise<{ data: { text: string } }> } };
+      if (!w.Tesseract) {
+        await new Promise<void>((resolve, reject) => {
+          const sc = document.createElement('script');
+          sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+          sc.onload = () => resolve();
+          sc.onerror = () => reject(new Error('gagal memuat mesin OCR'));
+          document.head.appendChild(sc);
+        });
+      }
+      const res = await w.Tesseract!.recognize(snapPhoto, 'ind+eng');
+      const teks = (res.data.text ?? '').trim();
+      if (!teks) {
+        setSnapOcrMsg('⚠️ Tidak ada teks terbaca dari foto — coba foto lebih terang/tegak.');
+        return;
+      }
+      setSnapText(teks);
+      setSnapOcrMsg('✅ Teks terbaca dari foto. Periksa & rapikan baris yang keliru sebelum menambahkan.');
+    } catch {
+      setSnapOcrMsg('⚠️ OCR gagal (butuh internet untuk memuat mesin OCR, atau browser tidak mendukung). Tetap bisa ketik/tempel manual.');
+    }
   }
 
   const parsedSnap = useMemo(() => parseSnapLines(snapText), [snapText]);
@@ -1035,6 +1065,12 @@ export default function App() {
               />
             </label>
             {snapPhoto && <img className="snap-preview" src={snapPhoto} alt="Foto buku menu" />}
+            {snapPhoto && (
+              <div className="snap-row">
+                <button className="btn-secondary" onClick={() => void ocrFotoMenu()}>🔎 Pindai Teks dari Foto (OCR)</button>
+                {snapOcrMsg && <span className="snap-count">{snapOcrMsg}</span>}
+              </div>
+            )}
             <div className="snap-row">
               <select value={snapCategory} onChange={(e) => setSnapCategory(e.target.value)}>
                 <option value="">Kategori pertama…</option>

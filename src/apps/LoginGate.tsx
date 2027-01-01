@@ -35,10 +35,26 @@ export default function LoginGate({ title, subtitle }: { title: string; subtitle
             Masuk ke WARASAJI
           </button>
         </form>
+        <button
+          type="button"
+          className="btn-secondary wide"
+          onClick={() => {
+            if (!supabase) return;
+            if (!email.trim()) { setMsg('Isi email Anda di atas terlebih dahulu, lalu klik lupa sandi.'); return; }
+            setMsg('Mengirim tautan reset ke email…');
+            void supabase.auth.resetPasswordForEmail(email.trim(), {
+              redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}reset`,
+            }).then(({ error }) => setMsg(error ? `Gagal mengirim: ${error.message}` : '✅ Tautan reset dikirim — buka email Anda.'));
+          }}
+        >
+          Lupa kata sandi? Kirim tautan reset
+        </button>
         {msg && <p className="auth-msg">{msg}</p>}
         <p className="auth-note">
           Belum punya akun? <a href={`${import.meta.env.BASE_URL}app`}>Daftar warung baru</a> lewat aplikasi lengkap, atau kembali ke{' '}
-          <a href={import.meta.env.BASE_URL}>semua aplikasi</a>.
+          <a href={import.meta.env.BASE_URL}>semua aplikasi</a>.{' '}
+          <a href={`${import.meta.env.BASE_URL}syarat`}>Syarat & Ketentuan</a> •{' '}
+          <a href={`${import.meta.env.BASE_URL}privasi`}>Kebijakan Privasi</a>
         </p>
       </div>
     </div>

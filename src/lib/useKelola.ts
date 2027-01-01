@@ -75,7 +75,10 @@ function loadLocal(): KelolaState {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as KelolaState;
-      if (parsed && Array.isArray(parsed.bahan)) return parsed;
+      if (parsed && Array.isArray(parsed.bahan)) {
+        parsed.karyawan = (parsed.karyawan ?? []).map((x) => ({ whatsapp: '', ...x }));
+        return parsed;
+      }
     }
   } catch { /* abaikan */ }
   return seedLocal();
@@ -172,7 +175,7 @@ export function useKelola(warungId: string | null) {
   }, [live, loadLive, commitLocal]);
 
   /* ---------- SDM & Payroll ---------- */
-  const tambahKaryawan = useCallback(async (input: { nama: string; peran: string; gaji_pokok: number }) => {
+  const tambahKaryawan = useCallback(async (input: { nama: string; peran: string; gaji_pokok: number; whatsapp?: string }) => {
     if (live && supabase && warungId) {
       await supabase.from('karyawan').insert({ warung_id: warungId, ...input, aktif: true });
       await loadLive();
@@ -277,6 +280,50 @@ export function useKelola(warungId: string | null) {
     }
   }, [live, loadLive, commitLocal]);
 
+
+  /**
+   * Transfer stok ke warung cabang lain (batch bahan yang sama).
+   * Live: kurangi stok sumber, lalu tambah/buat bahan senama di warung tujuan.
+   * Mengembalikan true bila berhasil.
+   */
+  const transferStok = useCallback(async (
+    bahanId: string,
+    qty: number,
+    tujuanWarungId: string,
+    tujuanWarungNama: string,
+  ): Promise<boolean> => {
+    const b = st.bahan.find((x) => x.id === bahanId);
+    if (!b || qty <= 0 || b.stok < qty) return false;
+    if (live && supabase) {
+      const { error: e1 } = await supabase.from('ingredients').update({ stok: b.stok - qty }).eq('id', b.id);
+      if (e1) return false;
+      const { data: ada } = await supabase
+        .from('ingredients')
+        .select('id, stok')
+        .eq('warung_id', tujuanWarungId)
+        .eq('nama', b.nama)
+        .maybeSingle();
+      if (ada) {
+        const { error: e2 } = await supabase.from('ingredients').update({ stok: (ada as { stok: number }).stok + qty }).eq('id', (ada as { id: string }).id);
+        if (e2) return false;
+      } else {
+        const { error: e3 } = await supabase.from('ingredients').insert({
+          warung_id: tujuanWarungId, nama: b.nama, satuan: b.satuan, stok: qty,
+          stok_minimum: b.stok_minimum, harga_satuan: b.harga_satuan,
+        });
+        if (e3) return false;
+      }
+      await loadLive();
+      return true;
+    }
+    commitLocal((p) => ({
+      ...p,
+      bahan: p.bahan.map((x) => (x.id === bahanId ? { ...x, stok: x.stok - qty } : x)),
+    }));
+    void tujuanWarungNama;
+    return true;
+  }, [live, st.bahan, loadLive, commitLocal]);
+
   return {
     ...st,
     memuat,
@@ -294,5 +341,6 @@ export function useKelola(warungId: string | null) {
     lunaskanKasbon,
     tambahPembelian,
     lunaskanPembelian,
+    transferStok,
   };
 }

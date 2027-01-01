@@ -220,6 +220,7 @@ export interface Karyawan {
   peran: string;
   gaji_pokok: number;
   aktif: boolean;
+  whatsapp?: string;
 }
 
 export interface KasbonKaryawan {

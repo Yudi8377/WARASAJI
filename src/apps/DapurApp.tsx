@@ -29,6 +29,29 @@ const COLUMNS: { status: OrderStatus; title: string; actionLabel?: string; next?
 ];
 
 export default function DapurApp() {
+  const [layarNyala, setLayarNyala] = useState(false);
+  const kunciLayar = useRef<WakeLockSentinel | null>(null);
+
+  // Kunci layar (Wake Lock): tablet/HP dapur tidak tidur saat siaga pesanan.
+  async function toggleLayarNyala() {
+    try {
+      if (kunciLayar.current) {
+        await kunciLayar.current.release();
+        kunciLayar.current = null;
+        setLayarNyala(false);
+      } else {
+        const kunci = await navigator.wakeLock.request('screen');
+        kunciLayar.current = kunci;
+        setLayarNyala(true);
+        kunci.addEventListener('release', () => {
+          if (kunciLayar.current === kunci) kunciLayar.current = null;
+          setLayarNyala(false);
+        });
+      }
+    } catch { /* tidak didukung browser ini */ }
+  }
+
+  useEffect(() => () => { void kunciLayar.current?.release().catch(() => undefined); }, []);
   const d = useWarungData();
   const [station, setStation] = useState<StationFilter>('semua');
   const seenRef = useRef<Set<string>>(new Set());
@@ -85,6 +108,9 @@ export default function DapurApp() {
               onClick={() => void document.documentElement.requestFullscreen?.().catch(() => undefined)}
             >
               ⛶ Layar Penuh
+            </button>
+            <button className="btn-secondary" onClick={() => void toggleLayarNyala()}>
+              {layarNyala ? '☀️ Layar Terkunci Nyala' : '🌙 Layar Nyala Terus'}
             </button>
             {d.sessionUser && (
               <button className="btn-secondary" onClick={() => void supabase?.auth.signOut()}>

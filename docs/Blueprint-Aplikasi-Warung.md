@@ -539,3 +539,16 @@ Presentasi visual konsep ini: `WARASAJI-Konsep-Presentasi.html`.
 - **Kini (migrasi 0010 `laporan_bos_server` terpasang live):** RPC `laporan_bos(p_warung, p_hari)` menghitung di server dari **seluruh** data: omzet & transaksi hari ini, total & rata-rata periode, seri harian (tanggal kosong tetap muncul bernilai 0), dan top-5 menu — semua dalam zona waktu **Asia/Jakarta**. Akses hanya anggota warung yang bersangkutan / super-admin. Laporan Bos memakainya bila tersedia (dan menyegarkan diri setiap ada pesanan/transaksi baru lewat Realtime), dengan hitungan lokal sebagai cadangan mode demo.
 - **Antrean offline pesanan pelanggan:** bila pengiriman pesanan QR gagal karena jaringan (`navigator.offline` / error fetch), pesanan **disimpan di localStorage** (`warasaji_antrean_offline`) alih-alih hilang; banner di menu pelanggan menunjukkannya dengan tombol “Kirim sekarang”, dan pesanan terkirim otomatis saat peristiwa `online` terjadi. Error validasi biasa (menu habis, dsb.) tetap langsung ditampilkan, tidak diantrekan.
 - Semua 9 rute terverifikasi 200; situs live GitHub Pages sehat (200).
+
+---
+
+## Adendum 18 — Penyelesaian Otonom Pra-Komando: Billing, Reset Sandi, Legal, OCR (31 Desember 2026)
+
+- **Billing langganan (migrasi 0011 + 2 edge function live):** tabel `tagihan_langganan` (RLS: pemilik membaca tagihan warungnya, tulis khusus platform/service-role); edge `create-invoice` (JWT wajib, hanya owner/admin) membuat tagihan dari harga paket server-side dan — bila `MIDTRANS_SERVER_KEY` terpasang — transaksi Snap; tanpa kunci, tagihan manual tetap dibuat untuk pilot. Edge `payment-webhook` (tanpa JWT) memverifikasi signature SHA-512 Midtrans, menandai lunas, dan memperpanjang langganan (bulanan/tahunan). Konsol Platform mendapat bagian Tagihan untuk pilot manual (buat tagihan → tandai lunas → langganan aktif).
+- **Reset kata sandi:** tombol “Lupa kata sandi?” di layar login + halaman `/reset` menangani sesi `PASSWORD_RECOVERY` lalu `updateUser`. Redirect memakai origin situs aktif (sudah masuk allowlist Supabase). Efektivitas email bergantung SMTP yang dipasang pemilik akun.
+- **Legal:** halaman publik `/syarat` & `/privasi` (draf Bahasa Indonesia, placeholder perusahaan untuk dilengkapi + ditinjau hukum) tertaut dari layar login.
+- **Manajemen lanjutan:** nomor WhatsApp karyawan + tombol slip gaji via WA/salin; template broadcast CRM (kata kunci {nama}/{warung}); transfer stok antar-cabang nyata (kurangi asal, tambah/buat bahan senama di tujuan).
+- **Dapur:** toggle Wake Lock agar layar tablet/HP dapur tidak tidur saat siaga.
+- **MenuSnap OCR asli:** tombol pindai memuat Tesseract.js dari CDN saat dibutuhkan, membaca foto di browser, dan hasilnya masuk ke parser baris yang ada (format “Nama | Harga” maupun “Nama 15000”); gagal muat → pesan sopan + tetap bisa manual.
+- **Operasional:** rotasi seluruh sandi akun demo ke sandi kuat (teruji); workflow backup mingguan beraudit-secret di repo; panduan pasca-launch (Pages Actions, domain, Pro, SMTP, Midtrans, backup, DJKI) di `DEPLOY.md`.
+- Sisa yang memang hanya bisa dilakukan pemilik akun SaaS: pemilihan Source GitHub Pages + menjalankan workflow, upgrade Supabase Pro, pembelian/DNS domain, kredensial SMTP & Midtrans, secret service-role untuk backup, serta pengajuan DJKI.

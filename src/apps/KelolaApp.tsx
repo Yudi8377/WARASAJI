@@ -31,12 +31,14 @@ export default function KelolaApp() {
   const [bahanForm, setBahanForm] = useState({ nama: '', satuan: 'kg', stok: '', stok_minimum: '', harga_satuan: '' });
   const [menuResepId, setMenuResepId] = useState('');
   const [resepDraft, setResepDraft] = useState<Record<string, string>>({});
-  const [karyForm, setKaryForm] = useState({ nama: '', peran: 'Kasir', gaji_pokok: '' });
+  const [karyForm, setKaryForm] = useState({ nama: '', peran: 'Kasir', gaji_pokok: '', whatsapp: '' });
   const [kasbonKForm, setKasbonKForm] = useState({ karyawan_id: '', nominal: '', keterangan: '' });
   const [pelForm, setPelForm] = useState({ nama: '', whatsapp: '', catatan: '' });
   const [kasbonPForm, setKasbonPForm] = useState({ nama_pelanggan: '', nominal: '', catatan: '' });
   const [beliForm, setBeliForm] = useState({ pemasok: '', keterangan: '', bahan_id: '', jumlah: '', total: '', jatuh_tempo: '' });
   const [omzetCabang, setOmzetCabang] = useState<Record<string, number>>({});
+  const [promoText, setPromoText] = useState('Halo kak {nama}! Di {warung} sedang ada promo spesial hari ini. Yuk mampir!');
+  const [transferForm, setTransferForm] = useState({ bahan_id: '', jumlah: '', tujuan: '' });
 
   const menuPilihan = useMemo(() => d.menus.find((m) => m.id === menuResepId) ?? d.menus[0], [d.menus, menuResepId]);
 
@@ -275,6 +277,15 @@ export default function KelolaApp() {
               </div>
               <div className="kelola-actions">
                 <button type="button" onClick={() => void k.toggleKaryawanAktif(x.id)}>{x.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                {(() => {
+                  const slip = `Slip Gaji — ${d.warungName}\nNama: ${x.nama} (${x.peran})\nGaji pokok: ${formatRupiah(x.gaji_pokok)}\nPotong kasbon: ${formatRupiah(kasbonKBelum(x.id))}\nDiterima bersih: ${formatRupiah(Math.max(0, x.gaji_pokok - kasbonKBelum(x.id)))}`;
+                  const no = (x.whatsapp ?? '').replace(/\D/g, '');
+                  return no ? (
+                    <a className="kelola-wa" href={`https://wa.me/${no}?text=${encodeURIComponent(slip)}`} target="_blank" rel="noreferrer">Slip gaji via WA</a>
+                  ) : (
+                    <button type="button" onClick={() => { void navigator.clipboard?.writeText(slip); d.flash('📋 Slip gaji disalin — tempel ke WhatsApp karyawan.'); }}>Salin slip gaji</button>
+                  );
+                })()}
               </div>
             </div>
           ))}
@@ -286,8 +297,8 @@ export default function KelolaApp() {
             onSubmit={(e) => {
               e.preventDefault();
               if (!karyForm.nama.trim()) return;
-              void k.tambahKaryawan({ nama: karyForm.nama.trim(), peran: karyForm.peran, gaji_pokok: intVal(karyForm.gaji_pokok) });
-              setKaryForm({ nama: '', peran: 'Kasir', gaji_pokok: '' });
+              void k.tambahKaryawan({ nama: karyForm.nama.trim(), peran: karyForm.peran, gaji_pokok: intVal(karyForm.gaji_pokok), whatsapp: karyForm.whatsapp.trim() });
+              setKaryForm({ nama: '', peran: 'Kasir', gaji_pokok: '', whatsapp: '' });
             }}
           >
             <h3>➕ Tambah karyawan</h3>
@@ -297,6 +308,7 @@ export default function KelolaApp() {
                 {['Owner', 'Kasir', 'Dapur', 'Pelayan', 'Kurir', 'Lainnya'].map((r) => <option key={r}>{r}</option>)}
               </select>
               <input placeholder="Gaji pokok / bulan (Rp)" inputMode="numeric" value={karyForm.gaji_pokok} onChange={(e) => setKaryForm({ ...karyForm, gaji_pokok: e.target.value })} />
+              <input placeholder="No. WhatsApp karyawan (untuk slip gaji)" value={karyForm.whatsapp} onChange={(e) => setKaryForm({ ...karyForm, whatsapp: e.target.value })} />
               <button type="submit">Tambah</button>
             </div>
           </form>
@@ -347,6 +359,15 @@ export default function KelolaApp() {
           <div className="kelola-stat"><span>Pelanggan tercatat</span><strong>{k.pelanggan.length}</strong></div>
           <div className="kelola-stat"><span>Total piutang (kasbon)</span><strong>{formatRupiah(totalPiutang)}</strong></div>
           <div className="kelola-stat"><span>Kasbon belum lunas</span><strong>{k.kasbon.filter((x) => !x.lunas).length}</strong></div>
+        </div>
+
+        <div className="kelola-panel">
+          <h3>📣 Pesan broadcast (template)</h3>
+          <p className="kelola-note">Siapkan satu pesan promo, salin, lalu kirim ke pelanggan lewat tombol Chat WA di kartu masing-masing. Kata {'{nama}'} dan {'{warung}'} akan diganti otomatis saat menyalin per pelanggan.</p>
+          <textarea className="kelola-broadcast" rows={3} value={promoText} onChange={(e) => setPromoText(e.target.value)} />
+          <div className="kelola-actions">
+            <button type="button" onClick={() => { void navigator.clipboard?.writeText(promoText); d.flash('📋 Template broadcast disalin.'); }}>Salin template</button>
+          </div>
         </div>
 
         <div className="kelola-grid">
@@ -507,9 +528,34 @@ export default function KelolaApp() {
             );
           })}
         </div>
+        <form
+          className="kelola-form"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const tujuan = daftarWarung.find((t) => t.id === transferForm.tujuan);
+            if (!transferForm.bahan_id || !tujuan) return;
+            const ok = await k.transferStok(transferForm.bahan_id, num(transferForm.jumlah), tujuan.id, tujuan.nama);
+            d.flash(ok ? `✅ Stok ditransfer ke ${tujuan.nama}.` : '⚠️ Transfer gagal — periksa stok & hak akses cabang tujuan.');
+            if (ok) setTransferForm({ bahan_id: '', jumlah: '', tujuan: '' });
+          }}
+        >
+          <h3>🔄 Transfer stok antar-cabang</h3>
+          <div className="kelola-form-row">
+            <select value={transferForm.bahan_id} onChange={(e) => setTransferForm({ ...transferForm, bahan_id: e.target.value })} required>
+              <option value="">Pilih bahan dari cabang ini…</option>
+              {k.bahan.map((b) => <option key={b.id} value={b.id}>{b.nama} (stok {b.stok} {b.satuan})</option>)}
+            </select>
+            <input placeholder="Jumlah" inputMode="decimal" value={transferForm.jumlah} onChange={(e) => setTransferForm({ ...transferForm, jumlah: e.target.value })} required />
+            <select value={transferForm.tujuan} onChange={(e) => setTransferForm({ ...transferForm, tujuan: e.target.value })} required>
+              <option value="">Kirim ke cabang…</option>
+              {daftarWarung.filter((t) => t.id !== (d.warungId ?? 'demo')).map((t) => <option key={t.id} value={t.id}>{t.nama}</option>)}
+            </select>
+            <button type="submit">Transfer</button>
+          </div>
+          <p className="kelola-note">Stok berkurang di cabang asal dan bertambah di cabang tujuan (bahan senama dibuat bila belum ada).</p>
+        </form>
         <p className="kelola-note">
-          Transfer stok antar-cabang dan laporan konsolidasi lanjutan mengikuti begitu cabang kedua terdaftar
-          di bawah satu langganan Cabang. Paket Cabang juga mencakup support prioritas.
+          Paket Cabang juga mencakup support prioritas.
         </p>
       </>
     );

@@ -31,6 +31,20 @@ interface ProfilRingkas {
   auth_id: string | null;
 }
 
+interface TagihanRow {
+  id: string;
+  warung_id: string;
+  plan_id: string | null;
+  siklus: string;
+  jumlah: number;
+  status: string;
+  metode: string;
+  external_id: string | null;
+  jatuh_tempo: string | null;
+  lunas_pada: string | null;
+  created_at: string;
+}
+
 interface SistemStats {
   totalOrder: number;
   orderHariIni: number;
@@ -54,6 +68,8 @@ export default function AdminApp() {
   const [detailProfil, setDetailProfil] = useState<ProfilRingkas[]>([]);
   const [planDraft, setPlanDraft] = useState<Record<string, { harga_bulan: string; harga_tahun: string; deskripsi: string }>>({});
   const [sistem, setSistem] = useState<SistemStats | null>(null);
+  const [tagihanList, setTagihanList] = useState<TagihanRow[]>([]);
+  const [tagihanForm, setTagihanForm] = useState({ warung_id: '', plan_id: '', siklus: 'bulanan' });
 
   const demoSubs: Subscription[] = useMemo(
     () =>
@@ -144,6 +160,18 @@ export default function AdminApp() {
         pembayaranHariIni: (pay.data ?? []).reduce((s, p) => s + ((p as { nominal?: number }).nominal ?? 0), 0),
       });
     })();
+    return () => { alive = false; };
+  }, [d.peran, view]);
+
+  useEffect(() => {
+    if (!supabase || d.peran !== 'platform_admin' || view !== 'langganan') return;
+    let alive = true;
+    void supabase
+      .from('tagihan_langganan')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(50)
+      .then(({ data }) => { if (alive) setTagihanList((data ?? []) as unknown as TagihanRow[]); });
     return () => { alive = false; };
   }, [d.peran, view]);
 
@@ -307,6 +335,65 @@ export default function AdminApp() {
       d.flash(`⏰ Kedaluwarsa diperiksa — ${typeof data === 'number' ? data : 0} langganan ditandai jatuh tempo.`);
       await d.reload();
     }
+  }
+
+  async function buatTagihan(e: React.FormEvent) {
+    e.preventDefault();
+    if (!supabase || busy || !tagihanForm.warung_id || !tagihanForm.plan_id) return;
+    const plan = planById.get(tagihanForm.plan_id);
+    if (!plan) return;
+    setBusy(true);
+    const jumlah = tagihanForm.siklus === 'tahunan' ? plan.harga_tahun : plan.harga_bulan;
+    const { error } = await supabase.from('tagihan_langganan').insert({
+      warung_id: tagihanForm.warung_id,
+      plan_id: plan.id,
+      siklus: tagihanForm.siklus,
+      jumlah,
+      status: 'menunggu',
+      metode: 'manual',
+      external_id: `WSJ-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+      jatuh_tempo: new Date(Date.now() + 3 * 86400000).toISOString(),
+      catatan: `Tagihan ${plan.nama} ${tagihanForm.siklus} via konsol (manual)`,
+    });
+    setBusy(false);
+    if (error) d.flash(`Gagal membuat tagihan: ${error.message}`);
+    else {
+      d.flash('✅ Tagihan dibuat. Tandai lunas setelah pembayaran diterima.');
+      const { data } = await supabase.from('tagihan_langganan').select('*').order('created_at', { ascending: false }).limit(50);
+      setTagihanList((data ?? []) as unknown as TagihanRow[]);
+    }
+  }
+
+  async function tandaiLunasTagihan(t: TagihanRow) {
+    if (!supabase || busy) return;
+    setBusy(true);
+    const { error } = await supabase
+      .from('tagihan_langganan')
+      .update({ status: 'lunas', metode: 'manual', lunas_pada: new Date().toISOString() })
+      .eq('id', t.id);
+    if (error) {
+      setBusy(false);
+      d.flash(`Gagal: ${error.message}`);
+      return;
+    }
+    const sub = latestSub.get(t.warung_id);
+    const now = new Date();
+    const cur = endOf(sub) ? new Date(endOf(sub) as string) : now;
+    const dasar = cur > now ? cur : now;
+    const akhirBaru = new Date(dasar.getTime() + (t.siklus === 'tahunan' ? 365 : 30) * 86400000);
+    if (sub) {
+      await supabase.from('subscriptions').update({
+        plan_id: t.plan_id ?? sub.plan_id,
+        status: 'aktif',
+        periode_berakhir_pada: akhirBaru.toISOString(),
+        trial_berakhir_pada: null,
+      }).eq('id', sub.id);
+    }
+    setBusy(false);
+    d.flash(`✅ Tagihan lunas — langganan aktif s.d. ${fmtDate(akhirBaru.toISOString())}.`);
+    await d.reload();
+    const { data } = await supabase.from('tagihan_langganan').select('*').order('created_at', { ascending: false }).limit(50);
+    setTagihanList((data ?? []) as unknown as TagihanRow[]);
   }
 
   async function bukaDetail(t: TenantWarung) {
@@ -599,6 +686,7 @@ export default function AdminApp() {
 
   function renderLangganan() {
     return (
+      <>
       <section className="console-card">
         <div className="console-card-head">
           <h3>💳 Langganan &amp; Billing ({displaySubs.length})</h3>
@@ -659,6 +747,66 @@ export default function AdminApp() {
           </table>
         </div>
       </section>
+
+      <section className="console-card">
+        <h3>🧾 Tagihan Langganan ({tagihanList.length})</h3>
+        <p className="console-note">
+          Pilot manual: buat tagihan → terima transfer → tandai lunas (langganan langsung aktif).
+          Bila kunci Midtrans sudah dipasang di Supabase Secrets, pemilik membayar sendiri via edge function
+          <code> create-invoice</code> dan webhook <code>payment-webhook</code> menandai lunas otomatis.
+        </p>
+        <form className="adm-form" onSubmit={(e) => void buatTagihan(e)}>
+          <label>
+            Warung
+            <select required value={tagihanForm.warung_id} onChange={(e) => setTagihanForm({ ...tagihanForm, warung_id: e.target.value })}>
+              <option value="">Pilih warung…</option>
+              {displayTenants.map((t) => <option key={t.id} value={t.id}>{t.nama}</option>)}
+            </select>
+          </label>
+          <label>
+            Paket
+            <select required value={tagihanForm.plan_id} onChange={(e) => setTagihanForm({ ...tagihanForm, plan_id: e.target.value })}>
+              <option value="">Pilih paket…</option>
+              {d.plans.map((p) => <option key={p.id} value={p.id}>{p.nama} — {formatRupiah(p.harga_bulan)}/bln</option>)}
+            </select>
+          </label>
+          <label className="trial-check">
+            <input type="checkbox" checked={tagihanForm.siklus === 'tahunan'} onChange={(e) => setTagihanForm({ ...tagihanForm, siklus: e.target.checked ? 'tahunan' : 'bulanan' })} />
+            Siklus tahunan
+          </label>
+          <button className="btn-primary" type="submit" disabled={!supabase || busy}>Buat tagihan</button>
+        </form>
+
+        <div className="adm-table-wrap">
+          <table className="adm-table">
+            <thead>
+              <tr><th>Warung</th><th>Paket</th><th>Jumlah</th><th>Status</th><th>Jatuh tempo</th><th>Aksi</th></tr>
+            </thead>
+            <tbody>
+              {tagihanList.map((t) => (
+                <tr key={t.id}>
+                  <td><strong>{displayTenants.find((x) => x.id === t.warung_id)?.nama ?? t.warung_id}</strong><br /><small>{t.external_id ?? '—'} • {t.metode}</small></td>
+                  <td>{planById.get(t.plan_id ?? '')?.nama ?? '—'} ({t.siklus})</td>
+                  <td>{formatRupiah(t.jumlah)}</td>
+                  <td><span className={`adm-chip ${t.status === 'lunas' ? 'aktif' : t.status}`}>{t.status}</span></td>
+                  <td>{fmtDate(t.jatuh_tempo)}</td>
+                  <td>
+                    {t.status === 'lunas' ? (
+                      <span className="console-pill ok">Lunas {fmtDate(t.lunas_pada)}</span>
+                    ) : (
+                      <button className="btn-secondary" disabled={!supabase || busy} onClick={() => void tandaiLunasTagihan(t)}>Tandai lunas (transfer diterima)</button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {tagihanList.length === 0 && (
+                <tr><td colSpan={6} className="console-empty">Belum ada tagihan.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      </>
     );
   }
 

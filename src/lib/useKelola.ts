@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
+import { catatKeuanganLocal } from './acara';
 import type {
   Bahan,
   Karyawan,
@@ -255,7 +256,7 @@ export function useKelola(warungId: string | null) {
   const tambahPembelian = useCallback(async (input: Omit<Pembelian, 'id' | 'created_at'>) => {
     if (live && supabase && warungId) {
       await supabase.from('pembelian').insert({ warung_id: warungId, ...input });
-      if (input.bahan_id && input.jumlah > 0) {
+      if (input.bahan_id && input.jumlah > 0 && input.status !== 'dipesan') {
         const b = st.bahan.find((x) => x.id === input.bahan_id);
         if (b) await supabase.from('ingredients').update({ stok: b.stok + input.jumlah }).eq('id', b.id);
       }
@@ -264,7 +265,7 @@ export function useKelola(warungId: string | null) {
       commitLocal((p) => ({
         ...p,
         pembelian: [{ ...input, id: uid() }, ...p.pembelian],
-        bahan: input.bahan_id && input.jumlah > 0
+        bahan: input.bahan_id && input.jumlah > 0 && input.status !== 'dipesan'
           ? p.bahan.map((b) => (b.id === input.bahan_id ? { ...b, stok: b.stok + input.jumlah } : b))
           : p.bahan,
       }));
@@ -272,13 +273,58 @@ export function useKelola(warungId: string | null) {
   }, [live, warungId, st.bahan, loadLive, commitLocal]);
 
   const lunaskanPembelian = useCallback(async (id: string) => {
+    const item = st.pembelian.find((x) => x.id === id);
+    // Pelunasan PO otomatis mendebet buku kas (sekali saja, saat transisi belum lunas -> lunas).
+    const catatKas = async () => {
+      if (!item || item.lunas || !item.total) return;
+      const entry = {
+        tipe: 'keluar' as const,
+        kategori: 'Pembelian',
+        jumlah: item.total,
+        tanggal: new Date().toISOString().slice(0, 10),
+        metode: 'transfer',
+        referensi_tipe: 'pembelian',
+        referensi_id: item.id,
+        catatan: `Lunas PO — ${item.keterangan}`,
+      };
+      if (live && supabase && warungId) {
+        await supabase.from('keuangan').insert({ ...entry, warung_id: warungId });
+      } else if (!live) {
+        catatKeuanganLocal(entry);
+      }
+    };
     if (live && supabase) {
       await supabase.from('pembelian').update({ lunas: true }).eq('id', id);
+      await catatKas();
       await loadLive();
     } else {
       commitLocal((p) => ({ ...p, pembelian: p.pembelian.map((x) => (x.id === id ? { ...x, lunas: true } : x)) }));
+      await catatKas();
     }
-  }, [live, loadLive, commitLocal]);
+  }, [live, warungId, st.pembelian, loadLive, commitLocal]);
+
+  /** Terima barang PO yang masih 'dipesan': status -> diterima + stok bahan bertambah. */
+  const terimaPembelian = useCallback(async (id: string) => {
+    const item = st.pembelian.find((x) => x.id === id);
+    if (!item || item.status !== 'dipesan') return;
+    if (live && supabase && warungId) {
+      await supabase.from('pembelian').update({ status: 'diterima' }).eq('id', id);
+      if (item.bahan_id && item.jumlah > 0) {
+        const b = st.bahan.find((x) => x.id === item.bahan_id);
+        if (b) await supabase.from('ingredients').update({ stok: b.stok + item.jumlah }).eq('id', b.id);
+      }
+      await loadLive();
+    } else {
+      commitLocal((p) => ({
+        ...p,
+        pembelian: p.pembelian.map((x) => (x.id === id ? { ...x, status: 'diterima' } : x)),
+        bahan:
+          item.bahan_id && item.jumlah > 0
+            ? p.bahan.map((b) => (b.id === item.bahan_id ? { ...b, stok: b.stok + item.jumlah } : b))
+            : p.bahan,
+      }));
+    }
+  }, [live, warungId, st.pembelian, st.bahan, loadLive, commitLocal]);
 
 
   /**
@@ -341,6 +387,7 @@ export function useKelola(warungId: string | null) {
     lunaskanKasbon,
     tambahPembelian,
     lunaskanPembelian,
+    terimaPembelian,
     transferStok,
   };
 }

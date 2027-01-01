@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { supabase, resolveUserContext } from './supabase';
+import { catatKeuanganLocal } from './acara';
 import {
   loadLocal,
   nextQueueCode,
@@ -479,6 +480,17 @@ export function useWarungData() {
         .from('orders')
         .update({ status: 'selesai', metode_bayar: metode, selesai_pada: new Date().toISOString() })
         .eq('id', order.id);
+      // Buku kas: penjualan kasir tercatat otomatis (best-effort, tidak menggagalkan pelunasan).
+      void supabase.from('keuangan').insert({
+        warung_id: warungId,
+        tipe: 'masuk',
+        kategori: 'Penjualan Kasir',
+        jumlah: order.total,
+        metode,
+        referensi_tipe: 'order',
+        referensi_id: order.id,
+        catatan: `Pelunasan pesanan ${order.kode_antrean}`,
+      });
       await loadAll(warungId);
     } else {
       commitLocal((st) => ({
@@ -491,6 +503,16 @@ export function useWarungData() {
           { id: uid(), order_id: order.id, metode, nominal: order.total, uang_dibayar: cash, kembalian },
         ],
       }));
+      catatKeuanganLocal({
+        tipe: 'masuk',
+        kategori: 'Penjualan Kasir',
+        jumlah: order.total,
+        tanggal: new Date().toISOString().slice(0, 10),
+        metode,
+        referensi_tipe: 'order',
+        referensi_id: order.id,
+        catatan: `Pelunasan pesanan ${order.kode_antrean}`,
+      });
     }
     flash(`✅ Pesanan ${order.kode_antrean} lunas (${metode}).`);
     return true;

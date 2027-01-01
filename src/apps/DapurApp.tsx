@@ -3,6 +3,8 @@ import { useWarungData } from '../lib/useWarungData';
 import { supabase } from '../lib/supabase';
 import LoginGate, { RoleGate } from './LoginGate';
 import { bolehApp } from '../lib/akses';
+import { useAcara } from '../lib/useAcara';
+import { labelStatusAcara, labelTipe } from '../lib/acara';
 import { elapsedLabel, elapsedMinutes, type Order, type OrderStatus } from '../lib/data';
 
 function beep() {
@@ -53,6 +55,17 @@ export default function DapurApp() {
 
   useEffect(() => () => { void kunciLayar.current?.release().catch(() => undefined); }, []);
   const d = useWarungData();
+  const ac = useAcara(d.warungId);
+  const acaraMendatang = (() => {
+    const t0 = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+    const t1Date = new Date();
+    t1Date.setDate(t1Date.getDate() + 7);
+    const t1 = t1Date.toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+    return ac.acara
+      .filter((a) => a.status !== 'batal' && a.tanggal >= t0 && a.tanggal <= t1)
+      .sort((x, y) => x.tanggal.localeCompare(y.tanggal))
+      .slice(0, 6);
+  })();
   const [station, setStation] = useState<StationFilter>('semua');
   const seenRef = useRef<Set<string>>(new Set());
   const primedRef = useRef(false);
@@ -123,6 +136,24 @@ export default function DapurApp() {
       </header>
 
       {d.notice && <div className="notice-bar">{d.notice}</div>}
+
+      {acaraMendatang.length > 0 && (
+        <section className="dpr-acara">
+          <h2>📅 Event &amp; Catering Mendatang (7 hari)</h2>
+          <div className="dpr-acara-list">
+            {acaraMendatang.map((a) => (
+              <a key={a.id} className="dpr-acara-card" href={`${import.meta.env.BASE_URL}acara`}>
+                <strong>{labelTipe(a.tipe)}</strong>
+                <span>{a.nama_acara || a.nama_pelanggan || 'Pesanan acara'}</span>
+                <span>
+                  📆 {new Date(`${a.tanggal}T00:00:00`).toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' })}
+                  {a.jam_kirim ? ` • kirim ${a.jam_kirim}` : a.jam_mulai ? ` • mulai ${a.jam_mulai}` : ''} • {a.jumlah_pax} pax • {labelStatusAcara(a.status)}
+                </span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="dpr-station" role="tablist" aria-label="Stasiun">
         {(['semua', 'dapur', 'bar'] as StationFilter[]).map((s) => (

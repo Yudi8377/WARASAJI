@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useWarungData } from '../lib/useWarungData';
 import { useKelola } from '../lib/useKelola';
+import { useAcara } from '../lib/useAcara';
 import { supabase } from '../lib/supabase';
 import LoginGate, { RoleGate } from './LoginGate';
 import { bolehApp } from '../lib/akses';
 import { FITUR_LABELS, formatRupiah } from '../lib/data';
 
-type TabId = 'inventori' | 'sdm' | 'crm' | 'erp' | 'cabang';
+type TabId = 'inventori' | 'sdm' | 'crm' | 'erp' | 'cabang' | 'kas';
 
 const TABS: { id: TabId; label: string; fitur: string; paket: string; kunciHint: string }[] = [
   { id: 'inventori', label: '📦 Inventori & HPP', fitur: 'inventori', paket: 'Pro', kunciHint: 'Stok bahan, resep menu, HPP & margin otomatis.' },
@@ -14,6 +15,7 @@ const TABS: { id: TabId; label: string; fitur: string; paket: string; kunciHint:
   { id: 'crm', label: '🎯 Pelanggan (CRM)', fitur: 'crm', paket: 'Pro', kunciHint: 'Database pelanggan, poin loyalitas, chat WhatsApp & kasbon.' },
   { id: 'erp', label: '🧾 Pembelian & ERP', fitur: 'erp_pembelian', paket: 'Pro', kunciHint: 'Pencatatan pembelian, hutang supplier & jatuh tempo.' },
   { id: 'cabang', label: '🏪 Cabang', fitur: 'multi_cabang', paket: 'Cabang', kunciHint: 'Banyak outlet dalam satu jaringan + laporan konsolidasi.' },
+  { id: 'kas', label: '💰 Kas & Keuangan', fitur: 'kasir', paket: 'Semua paket', kunciHint: 'Buku arus kas: penjualan kasir, DP & pelunasan acara, pembelian, dan catatan manual.' },
 ];
 
 const num = (v: string) => {
@@ -25,6 +27,7 @@ const intVal = (v: string) => Math.round(num(v));
 export default function KelolaApp() {
   const d = useWarungData();
   const k = useKelola(d.warungId);
+  const ac = useAcara(d.warungId);
   const [tab, setTab] = useState<TabId>('inventori');
 
   // Formulir
@@ -39,6 +42,7 @@ export default function KelolaApp() {
   const [omzetCabang, setOmzetCabang] = useState<Record<string, number>>({});
   const [promoText, setPromoText] = useState('Halo kak {nama}! Di {warung} sedang ada promo spesial hari ini. Yuk mampir!');
   const [transferForm, setTransferForm] = useState({ bahan_id: '', jumlah: '', tujuan: '' });
+  const [kasForm, setKasForm] = useState({ tipe: 'masuk', kategori: 'Operasional', jumlah: '', metode: 'tunai', catatan: '' });
 
   const menuPilihan = useMemo(() => d.menus.find((m) => m.id === menuResepId) ?? d.menus[0], [d.menus, menuResepId]);
 
@@ -496,9 +500,121 @@ export default function KelolaApp() {
                 {x.keterangan} {x.pemasok ? `• ${x.pemasok}` : ''} • {formatRupiah(x.total)}
                 {x.jatuh_tempo ? ` • tempo ${x.jatuh_tempo}` : ''}
               </span>
-              {x.lunas
-                ? <span className="kelola-pill ok">Lunas</span>
-                : <button type="button" onClick={() => void k.lunaskanPembelian(x.id)}>Tandai lunas</button>}
+              <span className="kelola-row-actions">
+                {x.acara_id && <span className="kelola-pill">🎉 Dari Acara</span>}
+                {(x.status ?? 'diterima') === 'dipesan' ? (
+                  <>
+                    <span className="kelola-pill warn">🛒 Dipesan (stok belum masuk)</span>
+                    <button type="button" onClick={() => void k.terimaPembelian(x.id)}>Terima barang</button>
+                  </>
+                ) : (
+                  <span className="kelola-pill ok">✅ Barang diterima</span>
+                )}
+                {x.lunas
+                  ? <span className="kelola-pill ok">Lunas</span>
+                  : <button type="button" onClick={() => void k.lunaskanPembelian(x.id)}>Tandai lunas</button>}
+              </span>
+            </div>
+          ))}
+        </div>
+      </>
+    );
+  }
+
+  function renderKas() {
+    if (!d.punyaFitur('kasir')) return <LockCard paket="Pro" hint={TABS[5].kunciHint} />;
+    const now = new Date();
+    const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const bulanIni = ac.keuangan.filter((x) => x.tanggal.startsWith(ym));
+    const masuk = bulanIni.filter((x) => x.tipe === 'masuk').reduce((s, x) => s + x.jumlah, 0);
+    const keluar = bulanIni.filter((x) => x.tipe === 'keluar').reduce((s, x) => s + x.jumlah, 0);
+    const saldoSemua = ac.keuangan.reduce((s, x) => s + (x.tipe === 'masuk' ? x.jumlah : -x.jumlah), 0);
+    const piutangAcara = ac.acara
+      .filter((a) => a.status !== 'batal' && a.status !== 'lunas')
+      .reduce((s, a) => s + Math.max(0, a.total - a.terbayar), 0);
+    return (
+      <>
+        <section className="adm-stats">
+          <div className="adm-stat"><b>{formatRupiah(masuk)}</b><span>Kas masuk bulan ini (kasir, acara, lain)</span></div>
+          <div className="adm-stat"><b>{formatRupiah(keluar)}</b><span>Kas keluar bulan ini (pembelian & operasional)</span></div>
+          <div className="adm-stat"><b>{formatRupiah(masuk - keluar)}</b><span>Bersih bulan ini</span></div>
+          <div className="adm-stat"><b>{formatRupiah(saldoSemua)}</b><span>Saldo kas tercatat (semua periode)</span></div>
+          <div className="adm-stat"><b>{formatRupiah(piutangAcara)}</b><span>Piutang acara belum lunas</span></div>
+        </section>
+
+        <div className="kelola-panel">
+          <h3>✍️ Catat kas manual</h3>
+          <p className="kelola-empty">
+            Untuk mutasi di luar kasir/acara/pembelian — mis. sewa tenda, transport, gaji harian lepas.
+            Pelunasan PO otomatis masuk sebagai Kas Keluar; DP &amp; pelunasan acara otomatis sebagai Kas Masuk.
+          </p>
+          <form
+            className="adm-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const jumlah = intVal(kasForm.jumlah);
+              if (jumlah <= 0) return;
+              void ac.catatManual({
+                tipe: kasForm.tipe === 'keluar' ? 'keluar' : 'masuk',
+                kategori: kasForm.kategori.trim() || 'Lainnya',
+                jumlah,
+                tanggal: new Date().toISOString().slice(0, 10),
+                metode: kasForm.metode,
+                referensi_tipe: 'manual',
+                referensi_id: null,
+                catatan: kasForm.catatan.trim(),
+              }).then((ok) => {
+                if (ok) {
+                  d.flash('✅ Mutasi kas tercatat.');
+                  setKasForm({ tipe: 'masuk', kategori: 'Operasional', jumlah: '', metode: 'tunai', catatan: '' });
+                }
+              });
+            }}
+          >
+            <label>
+              Jenis
+              <select value={kasForm.tipe} onChange={(e) => setKasForm({ ...kasForm, tipe: e.target.value })}>
+                <option value="masuk">💵 Kas masuk</option>
+                <option value="keluar">💸 Kas keluar</option>
+              </select>
+            </label>
+            <label>
+              Kategori
+              <input value={kasForm.kategori} onChange={(e) => setKasForm({ ...kasForm, kategori: e.target.value })} placeholder="cth: Operasional / Transport / Lainnya" />
+            </label>
+            <label>
+              Jumlah (Rp)
+              <input inputMode="numeric" value={kasForm.jumlah} onChange={(e) => setKasForm({ ...kasForm, jumlah: e.target.value })} placeholder="cth: 500000" />
+            </label>
+            <label>
+              Metode
+              <select value={kasForm.metode} onChange={(e) => setKasForm({ ...kasForm, metode: e.target.value })}>
+                <option value="tunai">Tunai</option>
+                <option value="transfer">Transfer</option>
+                <option value="qris">QRIS</option>
+                <option value="kartu">Kartu</option>
+              </select>
+            </label>
+            <label>
+              Catatan
+              <input value={kasForm.catatan} onChange={(e) => setKasForm({ ...kasForm, catatan: e.target.value })} placeholder="Keterangan singkat" />
+            </label>
+            <button className="btn-primary" type="submit">Catat kas</button>
+          </form>
+        </div>
+
+        <div className="kelola-panel">
+          <h3>📖 Buku kas terakhir</h3>
+          {ac.keuangan.length === 0 && <p className="kelola-empty">Belum ada mutasi kas. Lunaskan pesanan di kasir, catat DP acara, atau lunaskan PO — semuanya mengalir ke sini otomatis.</p>}
+          {ac.keuangan.slice(0, 25).map((x) => (
+            <div key={x.id} className="kelola-line">
+              <span>
+                {x.tipe === 'masuk' ? '💵' : '💸'} <strong>{x.kategori}</strong> • {x.tanggal} • {x.metode}
+                {x.catatan ? ` • ${x.catatan}` : ''}
+              </span>
+              <span className={x.tipe === 'masuk' ? 'kas-pos' : 'kas-neg'}>
+                {x.tipe === 'masuk' ? '+' : '−'}{formatRupiah(x.jumlah)}
+              </span>
             </div>
           ))}
         </div>
@@ -612,6 +728,7 @@ export default function KelolaApp() {
         {tab === 'sdm' && renderSdm()}
         {tab === 'crm' && renderCrm()}
         {tab === 'erp' && renderErp()}
+        {tab === 'kas' && renderKas()}
         {tab === 'cabang' && renderCabang()}
       </main>
     </div>

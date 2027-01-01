@@ -258,6 +258,9 @@ export interface Pembelian {
   total: number;
   jatuh_tempo: string | null;
   lunas: boolean;
+  status?: string;
+  sumber?: string;
+  acara_id?: string | null;
   created_at?: string;
 }
 
@@ -280,4 +283,50 @@ export interface TenantWarung {
   slug: string | null;
   is_active: boolean;
   alamat?: string | null;
+}
+
+
+export interface AcaraItem {
+  menu_id: string | null;
+  nama: string;
+  qty: number;
+}
+
+export interface PesananAcara {
+  id: string;
+  warung_id?: string;
+  pelanggan_id: string | null;
+  nama_pelanggan: string;
+  whatsapp: string;
+  tipe: string;
+  nama_acara: string;
+  tanggal: string;
+  jam_mulai: string | null;
+  jam_kirim: string | null;
+  lokasi: string;
+  jumlah_pax: number;
+  harga_per_pax: number;
+  total: number;
+  dp: number;
+  terbayar: number;
+  status: string;
+  menu_rincian: AcaraItem[];
+  seri_id?: string | null;
+  catatan: string;
+  stok_dipotong?: boolean;
+  created_at?: string;
+}
+
+export interface KeuanganEntry {
+  id: string;
+  warung_id?: string;
+  tipe: 'masuk' | 'keluar';
+  kategori: string;
+  jumlah: number;
+  tanggal: string;
+  metode: string;
+  referensi_tipe: string | null;
+  referensi_id: string | null;
+  catatan: string;
+  created_at?: string;
 }

@@ -15,7 +15,7 @@ if (!existsSync(index)) {
   process.exit(1);
 }
 
-const routes = ['menu', 'kasir', 'dapur', 'bos', 'kelola', 'admin', 'console', 'app', 'reset', 'syarat', 'privasi'];
+const routes = ['menu', 'kasir', 'dapur', 'bos', 'kelola', 'acara', 'admin', 'console', 'app', 'reset', 'syarat', 'privasi'];
 for (const route of routes) {
   mkdirSync(join(dist, route), { recursive: true });
   copyFileSync(index, join(dist, route, 'index.html'));

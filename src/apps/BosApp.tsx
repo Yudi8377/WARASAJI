@@ -3,6 +3,8 @@ import { useWarungData } from '../lib/useWarungData';
 import { supabase } from '../lib/supabase';
 import LoginGate, { RoleGate } from './LoginGate';
 import { bolehApp } from '../lib/akses';
+import { useAcara } from '../lib/useAcara';
+import { sisaTagihan } from '../lib/acara';
 import { formatRupiah, type Payment } from '../lib/data';
 
 const fmtShort = (v: number) => (v >= 1000 ? `Rp${Math.round(v / 1000)}rb` : formatRupiah(v));
@@ -18,6 +20,19 @@ interface SrvLaporan {
 
 export default function BosApp() {
   const d = useWarungData();
+  const ac = useAcara(d.warungId);
+  const kasBulanIni = useMemo(() => {
+    const now = new Date();
+    const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const list = ac.keuangan.filter((x) => x.tanggal.startsWith(ym));
+    const masuk = list.filter((x) => x.tipe === 'masuk').reduce((s, x) => s + x.jumlah, 0);
+    const keluar = list.filter((x) => x.tipe === 'keluar').reduce((s, x) => s + x.jumlah, 0);
+    const piutang = ac.acara
+      .filter((a) => a.status !== 'batal' && a.status !== 'lunas')
+      .reduce((s, a) => s + sisaTagihan(a), 0);
+    const jmlPiutang = ac.acara.filter((a) => a.status !== 'batal' && a.status !== 'lunas' && sisaTagihan(a) > 0).length;
+    return { masuk, keluar, bersih: masuk - keluar, piutang, jmlPiutang };
+  }, [ac.keuangan, ac.acara]);
   const [srv, setSrv] = useState<SrvLaporan | null>(null);
 
   // Agregasi server (migrasi 0010): akurat untuk warung ramai, bukan 100 pesanan terakhir.
@@ -191,6 +206,24 @@ const maxDay = Math.max(1, ...daysTampil.map((x) => x.value));
             </div>
           ))
         )}
+      </section>
+
+      <section className="adm-card">
+        <h2 className="adm-h2">💰 Arus Kas Bulan Ini</h2>
+        <div className="adm-table-wrap">
+          <table className="adm-table" style={{ minWidth: 420 }}>
+            <tbody>
+              <tr><td>Kas masuk (penjualan kasir, DP &amp; pelunasan acara, lain)</td><td><strong>{formatRupiah(kasBulanIni.masuk)}</strong></td></tr>
+              <tr><td>Kas keluar (pembelian/PO lunas &amp; operasional)</td><td><strong>{formatRupiah(kasBulanIni.keluar)}</strong></td></tr>
+              <tr><td>Bersih bulan ini</td><td><strong>{formatRupiah(kasBulanIni.bersih)}</strong></td></tr>
+              <tr><td>Piutang acara belum lunas ({kasBulanIni.jmlPiutang} acara)</td><td><strong>{formatRupiah(kasBulanIni.piutang)}</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="console-note" style={{ marginTop: 10 }}>
+          Rincian mutasi ada di Manajemen Warung → tab <strong>💰 Kas &amp; Keuangan</strong>; jadwal &amp; pembayaran acara ada di <strong>🎉 Event &amp; Catering</strong>.
+          Setiap PO yang dilunasi otomatis mendebet kas keluar di sini.
+        </p>
       </section>
 
       <section className="adm-card">

@@ -4,7 +4,7 @@
  * bisa dicoba sebagai semua persona.
  */
 
-export type AppId = 'menu' | 'kasir' | 'dapur' | 'bos' | 'kelola' | 'app' | 'admin';
+export type AppId = 'menu' | 'kasir' | 'dapur' | 'bos' | 'kelola' | 'acara' | 'app' | 'admin';
 
 export const LABEL_PERAN: Record<string, string> = {
   owner: 'Pemilik (Owner)',
@@ -15,10 +15,10 @@ export const LABEL_PERAN: Record<string, string> = {
 
 /** Urutan aplikasi di landing per peran — yang pertama adalah aplikasi utama. */
 export const MENU_HOME: Record<string, AppId[]> = {
-  owner: ['bos', 'kelola', 'menu', 'kasir', 'dapur', 'app'],
-  kasir: ['kasir', 'menu', 'app'],
-  dapur: ['dapur', 'menu', 'app'],
-  platform_admin: ['admin', 'bos', 'kelola', 'menu', 'kasir', 'dapur', 'app'],
+  owner: ['bos', 'kelola', 'acara', 'menu', 'kasir', 'dapur', 'app'],
+  kasir: ['kasir', 'acara', 'menu', 'app'],
+  dapur: ['dapur', 'acara', 'menu', 'app'],
+  platform_admin: ['admin', 'bos', 'kelola', 'acara', 'menu', 'kasir', 'dapur', 'app'],
 };
 
 export function bolehApp(peran: string | null | undefined, app: AppId): boolean {
@@ -46,6 +46,7 @@ export const LABEL_APP: Record<AppId, string> = {
   dapur: 'Layar Dapur',
   bos: 'Laporan Bos',
   kelola: 'Manajemen Warung',
+  acara: 'Event & Catering',
   app: 'Aplikasi Lengkap',
   admin: 'Platform Console',
 };

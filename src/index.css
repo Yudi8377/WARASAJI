@@ -778,3 +778,41 @@ input:focus, select:focus { outline: 2px solid var(--gold); border-color: var(--
 .legal-body p { margin: 6px 0; }
 .legal-note { color: #8a7a5c; font-size: 12px; text-align: center; margin-top: 14px; }
 .kelola-broadcast { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid #d8c9a3; background: #fff; font-size: 14px; font-family: inherit; }
+
+/* ===== Modul Event & Catering + Kas (0012) ===== */
+.acara-page { max-width: 1180px; margin: 0 auto; padding: 18px 16px 48px; display: flex; flex-direction: column; gap: 16px; }
+.acara-grid { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 16px; align-items: start; }
+@media (max-width: 880px) { .acara-grid { grid-template-columns: 1fr; } }
+.acara-list { display: flex; flex-direction: column; gap: 10px; }
+.acara-card { text-align: left; border: 1px solid #e3ddc8; background: #fffdf6; border-radius: 14px; padding: 12px 14px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; font-family: inherit; width: 100%; box-sizing: border-box; }
+.acara-card:hover { border-color: #c9a94e; }
+.acara-card.on { border-color: #8a6d1f; box-shadow: 0 0 0 2px rgba(201,169,78,.35); }
+.acara-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.acara-progress { height: 8px; border-radius: 99px; background: #eee4c8; overflow: hidden; margin-top: 6px; }
+.acara-progress > div { height: 100%; background: linear-gradient(90deg, #7ba05b, #4c7a3f); border-radius: 99px; }
+.acara-kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 10px 0; }
+.acara-kv div { background: #fff8e6; border: 1px solid #eadfae; border-radius: 12px; padding: 8px 10px; }
+.acara-kv span { display: block; font-size: 11px; color: #8a7a4a; text-transform: uppercase; letter-spacing: .04em; }
+.acara-kv strong { font-size: 15px; }
+.acara-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.acara-items { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.acara-item-chip { background: #f3ead0; border: 1px solid #ddc98f; border-radius: 99px; padding: 3px 10px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+.acara-item-chip button { border: none; background: none; cursor: pointer; font-weight: 700; color: #8a6d1f; padding: 0; }
+.acara-series { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+.acara-series label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.tagihan-kurang { color: #b3261e; font-weight: 700; }
+.adm-chip.dp { background: #e8f3e2; color: #3c6b34; }
+.adm-chip.baru { background: #e3ecfb; color: #2c4f8f; }
+.adm-chip.siap { background: #fdf0d5; color: #8a6d1f; }
+.adm-chip.selesai { background: #f3e8fd; color: #5b3a8a; }
+.adm-chip.lunas { background: #d9f2e3; color: #146c43; }
+.adm-chip.batal { background: #fbe3e1; color: #b3261e; }
+.kelola-pill.warn { background: #fdf0d5; color: #8a6d1f; }
+.kelola-row-actions { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.kas-pos { color: #146c43; font-weight: 700; white-space: nowrap; }
+.kas-neg { color: #b3261e; font-weight: 700; white-space: nowrap; }
+.dpr-acara { margin: 0 4px 14px; background: #fff8e6; border: 1px solid #eadfae; border-radius: 16px; padding: 12px 14px; }
+.dpr-acara h2 { margin: 0 0 10px; font-size: 17px; }
+.dpr-acara-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.dpr-acara-card { display: flex; flex-direction: column; gap: 2px; background: #fff; border: 1px solid #e7dcbb; border-radius: 12px; padding: 10px 12px; color: inherit; text-decoration: none; font-size: 13.5px; }
+.dpr-acara-card:hover { border-color: #c9a94e; }

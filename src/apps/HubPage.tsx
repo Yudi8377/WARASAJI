@@ -47,6 +47,13 @@ const APPS: HubApp[] = [
     tag: 'Fitur paket Pro & Cabang',
   },
   {
+    id: 'acara',
+    icon: '🎉',
+    title: 'Event & Catering',
+    desc: 'Pesanan nasi kotak, prasmanan kondangan & catering rutin: DP, rencana bahan dari resep, PO otomatis saat stok kurang, sampai pelunasan yang tercatat di kas.',
+    tag: 'Untuk owner & kasir • jadwal tampil di dapur',
+  },
+  {
     id: 'admin',
     icon: '🗺️',
     title: 'Platform Console',

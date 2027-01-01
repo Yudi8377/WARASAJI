@@ -552,3 +552,17 @@ Presentasi visual konsep ini: `WARASAJI-Konsep-Presentasi.html`.
 - **MenuSnap OCR asli:** tombol pindai memuat Tesseract.js dari CDN saat dibutuhkan, membaca foto di browser, dan hasilnya masuk ke parser baris yang ada (format “Nama | Harga” maupun “Nama 15000”); gagal muat → pesan sopan + tetap bisa manual.
 - **Operasional:** rotasi seluruh sandi akun demo ke sandi kuat (teruji); workflow backup mingguan beraudit-secret di repo; panduan pasca-launch (Pages Actions, domain, Pro, SMTP, Midtrans, backup, DJKI) di `DEPLOY.md`.
 - Sisa yang memang hanya bisa dilakukan pemilik akun SaaS: pemilihan Source GitHub Pages + menjalankan workflow, upgrade Supabase Pro, pembelian/DNS domain, kredensial SMTP & Midtrans, secret service-role untuk backup, serta pengajuan DJKI.
+
+---
+
+## Adendum 19 — Modul Event & Catering + Buku Kas Terintegrasi (31 Desember 2026)
+
+Skenario baru yang diminta pengguna: warung menerima pesanan di luar kasir harian — nasi kotak, prasmanan/kondangan, catering rutin, snack box, tumpeng — dengan seluruh modul terhubung.
+
+- **Migrasi 0012 (live):** tabel `pesanan_acara` (tipe, tanggal/jam kirim/mulai, lokasi, pax, harga/pax, total, DP, terbayar, status terlacak, rincian menu JSON, seri_id untuk catering rutin, flag stok_dipotong) dan `keuangan` (buku kas: masuk/keluar, kategori, metode, referensi ke acara/pembelian/order). `pembelian` mendapat kolom `status` (dipesan→diterima), `sumber`, `acara_id`.
+- **Alur integrasi ujung-ke-ujung:** pesanan acara dibuat (pelanggan opsional dari CRM `pelanggan`) → DP tercatat ke buku kas → **rencana bahan** dihitung dari resep menu × qty per pax × jumlah pax → kekurangan vs stok → **PO otomatis** (baris pembelian `dipesan`) → terima barang (stok naik) → **PO lunas mendebet kas keluar otomatis** (sekali, di `lunaskanPembelian`) → hari-H "Selesai Acara" (stok dipotong sebesar rencana) → pelunasan (kas masuk, status lunas otomatis). Penjualan kasir (`settleOrder`) juga otomatis masuk buku kas sebagai "Penjualan Kasir".
+- **RLS (mengikuti pola 0009):** baca anggota warung (dapur melihat jadwal); tulis acara/keuangan/PO + update stok oleh owner|kasir (policy 0009 untuk pembelian & ingredients dilonggarkan khusus operasional); hapus/koreksi kas hanya owner.
+- **Frontend:** aplikasi baru `/acara` (owner & kasir mengelola; dapur mode lihat) — form pesanan dengan harga acuan per tipe, builder rincian menu, seri catering rutin (N pertemuan × interval hari, DP di pertemuan pertama), panel detail (pembayaran DP/cicilan/pelunasan + preset, rencana bahan vs stok, PO, alur status). Strip "Event Mendatang (7 hari)" di layar dapur. Tab baru Manajemen → "💰 Kas & Keuangan" (ringkasan bulan, saldo, catat manual, buku kas) + status PO & tombol terima barang di Pembelian. Kartu Arus Kas di Laporan Bos. Tile hub per peran otomatis lewat `akses.ts`.
+- **Mode demo lokal:** kunci `warasaji_acara_v1`/`warasaji_keuangan_v1` berbagi dengan state kelola lokal agar PO/kas lintas aplikasi tetap konsisten di playground.
+- **Batasan v1 (disengaja):** kebutuhan bahan hanya dari menu yang punya resep (item manual dicatat di rincian); qty per item adalah porsi per pax; PO belum terkirim otomatis ke supplier (tekan tombol terima manual saat barang datang); belum ada rekonsiliasi stok negatif (lantai 0 saat potong otomatis).
+- Terverifikasi: logika hitung kebutuhan lolos 7 uji numerik (resep berantai, kekurangan, estimasi PO, transisi DP→lunas); build lulus; RLS kasir teruji via REST (insert acara/keuangan + update stok), data uji dibersihkan.
